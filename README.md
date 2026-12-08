@@ -97,7 +97,7 @@ MicroPython firmware is in [`firmware/`](firmware/). It has not run on a real bo
 | `main.py` | runs at every power-up and starts `gallery.main()`; if that fails it still drives DONE high |
 | `gallery.py` | what the frame does: pictures, messages, battery, USB |
 | `epd2in9.py` | small driver for the Waveshare 2.9" V2 panel (SSD1680), written from the datasheet |
-| `sdcard.py` | micropython-lib's SD card driver (MIT licence), with two fixes: a 1 s limit on its write waits, and an error instead of a silent success when the card rejects a write |
+| `sdcard.py` | micropython-lib's SD card driver (MIT licence), with fixes to its writes: a 1 s limit on waits, an error (then CMD12 in a multi-block write) when the card rejects data, and the card kept selected through a single-block write |
 | `config.py` | settings |
 | `tools/convert.py` | photo converter, runs on your computer |
 | `tests/test_firmware.py` | runs the firmware on your computer with simulated hardware; don't copy it to the Pico |
@@ -133,7 +133,7 @@ pip install Pillow
 python3 firmware/tools/convert.py ~/Pictures/frame/*.jpg -o /Volumes/CARD/images
 ```
 
-The converter turns each photo upright (EXIF), crops the middle to the frame's portrait shape, scales it to 128 × 296, stretches the contrast, sharpens it a little and dithers it to black and white (Floyd–Steinberg). Folders work as inputs too; HEIC photos need `pip install pillow-heif` as well.
+The converter turns each photo upright (EXIF), crops the middle to the frame's portrait shape, scales it to 128 × 296, stretches the contrast, sharpens it a little and dithers it to black and white (Floyd–Steinberg). Folders work as inputs too; HEIC photos need `pip install pillow-heif` as well. It never writes over your files. It replaces only its own earlier output of the same name; if any other file already has that name, or the name is one of the input photos, the new file gets `-2`, `-3`, … instead.
 
 | Option | Effect |
 |---|---|
@@ -149,7 +149,7 @@ The files are ordinary Windows BMPs: 128 × 296 pixels, 1 bit per pixel, uncompr
 ### 5. What the frame does
 - **On battery** (timer or NEXT): it mounts the card, reads the next picture, refreshes the panel (with a black border) and puts the panel into deep sleep. Then it writes the picture's name to `gallery-state.txt`, unmounts the card and drives GP15 (DONE) high. The name is only saved after a good refresh, so a failed refresh doesn't skip a picture. Most of the 3-4 s awake time (an estimate) is the panel's own refresh.
 - **Battery low** (below 3.45 V): it shows *Please charge* instead and leaves the card alone. Later wake-ups don't redraw that screen, to save the last of the charge, until the battery is above 3.60 V again. A reading below 2.5 V is treated as "no reading" and ignored.
-- **No card, unreadable card (not FAT32), no pictures**: a message on the panel. The same message is not redrawn at every wake-up; the Pico remembers what is on screen in `gallery-screen.txt` on its own flash.
+- **No card, a card it can't use (not FAT32, full or failing, so `gallery-state.txt` can't be saved), no pictures**: a message on the panel. The same message is not redrawn at every wake-up; the Pico remembers what is on screen in `gallery-screen.txt` on its own flash.
 - **On USB** (GP24, or WL_GPIO2 on the W boards): the Pico stays on and the picture changes every `USB_INTERVAL_MIN` minutes. Ctrl-C stops the slideshow and gives you the REPL. mpremote's `cp` and `exec` interrupt it by themselves; in Thonny, or after `mpremote repl`, press Ctrl-C (or Thonny's Stop button). After swapping the card, a picture from the new card appears about a second later. Unplugging USB ends with DONE, like a battery wake-up.
 - **Errors**: the error is shown on the panel and DONE still goes high. If the firmware hangs anyway, the TPL5110 should switch the power off at the end of its interval, since it never received DONE.
 
@@ -183,7 +183,7 @@ On battery, R1 sets the interval (see *How it works*). On USB the timer chip doe
   ```
 
 ### What has been tested
-- `python3 firmware/tests/test_firmware.py` runs the firmware under CPython with fake `machine`, `framebuf`, SD card and panel modules (34 tests). The tests cover picture order and wrap-around, BMP variants, the SSD1680 command sequence and black border, `FLIP_180`, and the low-battery hysteresis. They also cover the card and image messages, a failed refresh, long runs of unusable files, cards rejecting writes, USB mode (timer, Ctrl-C, card swap, unplugging), and DONE always being last. The converter tests need Pillow.
+- `python3 firmware/tests/test_firmware.py` runs the firmware under CPython with fake `machine`, `framebuf`, SD card and panel modules (38 tests). The tests cover picture order and wrap-around, BMP variants, the SSD1680 command sequence and black border, `FLIP_180`, and the low-battery hysteresis. They also cover the card and image messages, a failed refresh, long runs of unusable files, a card that can't save `gallery-state.txt`, and the order of SD card write commands, including rejected writes. USB mode (timer, Ctrl-C, card swap, unplugging) and DONE always being last are covered too, as is the converter never writing over other files. The converter tests need Pillow.
 - The converter has been run on generated test images.
 - Not tested: anything on real hardware. That includes which way up the panel is (`FLIP_180`), the black border value (`0x3C` = `0x04`, taken from the SSD1680 datasheet), real timings and current draw, and MicroPython's own modules on a Pico.
 

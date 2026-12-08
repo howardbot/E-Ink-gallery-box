@@ -114,11 +114,8 @@ def _read_text(path):
 
 
 def _write_text(path, text):
-    try:
-        with open(path, "w") as f:
-            f.write(text + "\n")
-    except OSError as e:
-        print("could not write %s: %s" % (path, e))
+    with open(path, "w") as f:
+        f.write(text + "\n")
 
 
 def _screen():
@@ -129,13 +126,13 @@ def _set_screen(tag):
     """Remember which message the panel shows ("" = a picture). Writes flash only on changes."""
     if tag == _screen():
         return
-    if tag:
-        _write_text(SCREEN_FILE, tag)
-    else:
-        try:
+    try:
+        if tag:
+            _write_text(SCREEN_FILE, tag)
+        else:
             os.remove(SCREEN_FILE)
-        except OSError:
-            pass
+    except OSError as e:  # costs at most one extra refresh later
+        print("could not update %s: %s" % (SCREEN_FILE, e))
 
 
 # --------------------------------------------------------------------------
@@ -260,6 +257,15 @@ def _state_file():
     return SD_MOUNT + "/" + STATE_NAME
 
 
+def _save_state(name):
+    """Remember the last picture on the card. A full or failing card becomes a visible
+    "Card error" instead of the frame quietly showing the same picture forever."""
+    try:
+        _write_text(_state_file(), name)
+    except OSError as e:
+        raise Problem("card-error", "can't save %s: %s" % (STATE_NAME, e))
+
+
 def load_next_picture(buf):
     """Load the picture after the last one shown into buf; the card must be mounted.
 
@@ -295,7 +301,7 @@ def load_next_picture(buf):
                 break
     # A long run of unusable files: remember how far this wake-up got, so the
     # next one carries on after them instead of checking the same files again.
-    _write_text(_state_file(), last)
+    _save_state(last)
     raise Problem("no-pictures", "%d unusable .bmp files skipped" % skipped)
 
 
@@ -428,7 +434,7 @@ _MESSAGES = {
     "no-card": (("No SD", "card"),
                 ("Insert the", "microSD card", "(FAT32) with", "your pictures.")),
     "card-error": (("Card", "error"),
-                   ("Can't read the", "microSD card.", "Format it FAT32", "and try again.")),
+                   ("Can't use the", "microSD card.", "Format it FAT32", "and try again.")),
     "no-pictures": (("No", "images"),
                     ("Copy the .bmp", "files made by", "convert.py to", "/images on the", "card.")),
 }
@@ -466,9 +472,10 @@ def run_once(on_battery=True):
         try:
             name = load_next_picture(buf)
             show_buffer(buf)
+            _set_screen("")
             # Only now that the panel shows it: if the refresh failed, the next
             # wake-up tries the same picture again instead of skipping it.
-            _write_text(_state_file(), name)
+            _save_state(name)
         finally:
             unmount_sd()
     except Problem as p:
@@ -480,7 +487,6 @@ def run_once(on_battery=True):
             lines = tuple(lines) + ("",) + tuple(_wrap(detail, max_lines=3))
         _show_message(buf, screen, title, lines)
         return screen
-    _set_screen("")
     print("showing", name)
     return name
 

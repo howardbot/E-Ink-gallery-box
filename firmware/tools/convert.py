@@ -19,6 +19,7 @@ Needs Pillow (pip install Pillow); HEIC photos also need pillow-heif.
 
 import argparse
 import re
+import struct
 import sys
 import unicodedata
 from pathlib import Path
@@ -117,17 +118,48 @@ def convert(path, args):
     return dither(prepare(load_gray(path), args), args.dither)
 
 
-def output_name(path, index, total, number, used):
-    """A FAT-friendly, unique (ignoring case) file name ending in .bmp."""
+def is_frame_picture(path):
+    """True for a 128 x 296 1-bit BMP, the kind of file this tool writes."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(30)
+    except OSError:
+        return False
+    if len(head) < 30 or head[:2] != b"BM":
+        return False
+    width, height, _, bpp = struct.unpack_from("<iiHH", head, 18)
+    return width == WIDTH and abs(height) == HEIGHT and bpp == 1
+
+
+def output_name(path, index, total, number, used, out=None, inputs=()):
+    """A FAT-friendly .bmp name, unique in this run (ignoring case).
+
+    With `out` (the output folder) the name never points at one of the `inputs`
+    (lower-cased resolved paths) or at an existing file, except an earlier output
+    of this tool under the photo's own name, which is replaced. Any other clash
+    gets a free name with -2, -3, ... instead, so nothing else is overwritten.
+    """
     stem = unicodedata.normalize("NFKD", Path(path).stem).encode("ascii", "ignore").decode()
     stem = re.sub(r"[^A-Za-z0-9_-]+", "_", stem).strip("_")[:40] or "picture"
     if number:
         stem = "%0*d-%s" % (max(3, len(str(total))), index, stem)
+
+    def taken(name, may_replace):
+        if name.lower() in used:
+            return True
+        if out is None:
+            return False
+        target = Path(out) / name
+        if str(target.resolve()).lower() in inputs:
+            return True
+        return target.exists() and not (may_replace and is_frame_picture(target))
+
     name = stem + ".bmp"
-    n = 2
-    while name.lower() in used:
+    if taken(name, may_replace=True):
+        n = 2
+        while taken("%s-%d.bmp" % (stem, n), may_replace=False):
+            n += 1
         name = "%s-%d.bmp" % (stem, n)
-        n += 1
     used.add(name.lower())
     return name
 
@@ -186,6 +218,7 @@ def main(argv=None):
         ap.error("no photos found")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    inputs = {str(Path(f).resolve()).lower() for f in files}  # never written over
     used = set()
     written = 0
     for index, path in enumerate(files, 1):
@@ -194,7 +227,7 @@ def main(argv=None):
         except (OSError, ValueError, Image.DecompressionBombError) as e:
             print("skipped %s: %s" % (path, e), file=sys.stderr)
             continue
-        target = out / output_name(path, index, len(files), args.number, used)
+        target = out / output_name(path, index, len(files), args.number, used, out, inputs)
         picture.save(target, format="BMP")
         print("%s  <-  %s" % (target, path))
         written += 1
