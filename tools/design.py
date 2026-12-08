@@ -10,14 +10,14 @@ examples run unchanged):
   e-paper  DIN GP11 | CLK GP10 | CS GP9 | DC GP8 | RST GP12 | BUSY GP13 | PWR GP14
   microSD  MISO GP4 | CS GP5 | SCK GP6 | MOSI GP7  (SPI0) | card-detect GP22 (internal pull-up)
   free GPIOs: GP0-GP3, GP16-GP21, GP27, GP28
-  TPL5110 DONE  GP15   (drive high when finished -> power is cut)
+  TPL5110 DONE  GP15 via R18 4.7k  (drive high when finished -> power is cut)
   battery sense GP26/ADC0  (VBAT/2, only valid while running on battery)
 """
 
 PROJECT = "eink-gallery-box"
 TITLE = "E-Ink Gallery Box - Pico carrier"
-REV = "1.0"
-DATE = "2026-12-07"
+REV = "1.1"
+DATE = "2026-12-08"
 
 # ---------------------------------------------------------------------------
 # Parts.  sch = (x, y, rotation) on the A3 schematic sheet (mm).
@@ -36,15 +36,28 @@ PARTS = [
          fp="Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal", mpn="S2B-PH-K-S(LF)(SN)", lcsc="C173752",
          note="Check battery polarity against the +/- silkscreen", sch=(40.64, 50.8, 0)),
     dict(ref="Q1", lib="Transistor_FET:AO3401A", value="AO3401A", fp="Package_TO_SOT_SMD:SOT-23",
-         mpn="AO3401A", lcsc="C15127", note="Reverse-battery protection", sch=(63.5, 50.8, 0)),
+         mpn="AO3401A", lcsc="C15127", note="Reverse-battery protection (switched off by Q4 if the plug is reversed)",
+         sch=(63.5, 50.8, 0)),
+    # Q1's gate is not simply tied to GND: with USB in, the charger would then turn Q1 on even with a
+    # reversed cell. Q3 conducts only when BAT_RAW is below GND (reversed plug) and turns Q4 on, which
+    # pulls Q1's gate up to its source. A cell whose own protection has tripped (reads ~0 V) still gets
+    # the charger, because Q3 stays off at 0 V. In normal use all four parts carry no current.
+    dict(ref="Q3", lib="Transistor_FET:AO3400A", value="AO3400A", fp="Package_TO_SOT_SMD:SOT-23",
+         mpn="AO3400A", lcsc="C20917", note="Reversed-battery detector", sch=(35.56, 83.82, 0)),
+    dict(ref="R17", lib="Device:R", value="1M", fp=R0805, mpn="0805W8F1004T5E", lcsc="C17514",
+         note="Keeps Q4 off", sch=(53.34, 83.82, 0)),
+    dict(ref="Q4", lib="Transistor_FET:AO3401A", value="AO3401A", fp="Package_TO_SOT_SMD:SOT-23",
+         mpn="AO3401A", lcsc="C15127", note="Holds Q1 off while the battery is reversed", sch=(73.66, 83.82, 180)),
+    dict(ref="R16", lib="Device:R", value="1M", fp=R0805, mpn="0805W8F1004T5E", lcsc="C17514",
+         note="Turns Q1 on (gate to GND)", sch=(99.06, 83.82, 0)),
     dict(ref="U3", lib="Battery_Management:MCP73831-2-OT", value="MCP73831-2-OT",
          fp="Package_TO_SOT_SMD:SOT-23-5", mpn="MCP73831T-2ACI/OT", lcsc="C424093",
-         note="LiPo charger, 4.20 V", sch=(101.6, 50.8, 0)),
+         note="LiPo charger, 4.20 V", sch=(109.22, 50.8, 0)),
     dict(ref="C1", lib="Device:C", value="4.7uF", fp=C0805, mpn="CL21A475KAQNNNE", lcsc="C1779", sch=(81.28, 50.8, 0)),
-    dict(ref="C2", lib="Device:C", value="4.7uF", fp=C0805, mpn="CL21A475KAQNNNE", lcsc="C1779", sch=(124.46, 50.8, 0)),
+    dict(ref="C2", lib="Device:C", value="4.7uF", fp=C0805, mpn="CL21A475KAQNNNE", lcsc="C1779", sch=(137.16, 50.8, 0)),
     dict(ref="R4", lib="Device:R", value="4.7k", fp=R0805, mpn="0805W8F4701T5E", lcsc="C17673",
          note="Charge current = 1000/R(kOhm) mA = 213 mA", sch=(86.36, 68.58, 0)),
-    dict(ref="R5", lib="Device:R", value="1k", fp=R0805, mpn="0805W8F1001T5E", lcsc="C17513", sch=(152.4, 50.8, 0)),
+    dict(ref="R5", lib="Device:R", value="1k", fp=R0805, mpn="0805W8F1001T5E", lcsc="C17513", sch=(152.4, 45.72, 0)),
     dict(ref="D2", lib="Device:LED", value="CHG (red)", fp="LED_SMD:LED_0805_2012Metric",
          mpn="KT-0805R", lcsc="C84256", note="On while charging", sch=(139.7, 66.04, 180)),
 
@@ -59,6 +72,8 @@ PARTS = [
          fp="Button_Switch_THT:SW_Tactile_SPST_Angled_PTS645Vx31-2LFS", mpn="PTS645VL31-2 LFS",
          note="Right-angle; pressed by the wooden button in the top of the frame", sch=(190.5, 88.9, 0)),
     dict(ref="R2", lib="Device:R", value="100k", fp=R0805, mpn="0805W8F1003T5E", lcsc="C149504", sch=(246.38, 86.36, 90)),
+    dict(ref="R18", lib="Device:R", value="4.7k", fp=R0805, mpn="0805W8F4701T5E", lcsc="C17673",
+         note="Limits current into DONE when the battery is below the Pico's 3.3 V", sch=(246.38, 96.52, 90)),
     dict(ref="R3", lib="Device:R", value="1M", fp=R0805, mpn="0805W8F1004T5E", lcsc="C17514", sch=(246.38, 43.18, 0)),
     dict(ref="Q2", lib="Transistor_FET:AO3401A", value="AO3401A", fp="Package_TO_SOT_SMD:SOT-23",
          mpn="AO3401A", lcsc="C15127", note="Battery-to-Pico switch driven by TPL5110", sch=(269.24, 58.42, 180)),
@@ -112,7 +127,7 @@ U1_GND = [("U1", p) for p in ("3", "8", "13", "18", "23", "28", "38")]
 NETS = {
     "GND": U1_GND + [
         ("U2", "2"), ("U3", "2"), ("J1", "6"), ("J1", "SH"), ("J1", "9"),
-        ("J2", "2"), ("J4", "2"), ("Q1", "1"),
+        ("J2", "2"), ("J4", "2"), ("Q3", "1"), ("R16", "2"),
         ("R1", "2"), ("R2", "2"), ("R4", "2"), ("R7", "2"), ("C5", "2"), ("R15", "2"),
         ("C1", "2"), ("C2", "2"), ("C3", "2"), ("C4", "2"), ("C6", "2"), ("C7", "2"),
         ("TP4", "1"),
@@ -124,9 +139,11 @@ NETS = {
         ("J2", "1"), ("TP3", "1"),
     ],
     # battery path
-    "BAT_RAW": [("J4", "1"), ("Q1", "3")],
+    "BAT_RAW": [("J4", "1"), ("Q1", "3"), ("Q3", "2")],
     "VBAT": [("Q1", "2"), ("U3", "3"), ("C2", "1"), ("U2", "1"), ("U2", "6"), ("C3", "1"),
-             ("SW1", "1"), ("R3", "1"), ("Q2", "2"), ("TP1", "1")],
+             ("SW1", "1"), ("R3", "1"), ("Q2", "2"), ("TP1", "1"), ("Q4", "2"), ("R17", "2")],
+    "Q1_GATE": [("Q1", "1"), ("Q4", "3"), ("R16", "1")],
+    "Q4_GATE": [("Q4", "1"), ("Q3", "3"), ("R17", "1")],
     "VBUS": [("U1", "40"), ("U3", "4"), ("C1", "1"), ("R5", "1")],
     "PROG": [("U3", "5"), ("R4", "1")],
     "CHG_STAT": [("U3", "1"), ("D2", "1")],
@@ -134,7 +151,8 @@ NETS = {
     # wake timer / load switch
     "TPL_DELAY": [("U2", "3"), ("R1", "1"), ("SW1", "2")],
     "TPL_DRV": [("U2", "5"), ("R3", "2"), ("Q2", "1")],
-    "TPL_DONE": [("U2", "4"), ("R2", "1"), ("U1", "20")],      # GP15
+    "TPL_DONE": [("U2", "4"), ("R2", "1"), ("R18", "2")],
+    "PICO_DONE": [("U1", "20"), ("R18", "1")],                 # GP15
     "VBAT_SW": [("Q2", "3"), ("D1", "2"), ("R6", "1")],
     "VSYS": [("D1", "1"), ("U1", "39"), ("C4", "1"), ("TP2", "1")],
     "VBAT_SENSE": [("R6", "2"), ("R7", "1"), ("C5", "1"), ("U1", "31")],  # GP26/ADC0
@@ -164,12 +182,13 @@ POWER_SYMBOL = {"GND": "power:GND", "3V3": "power:+3V3"}
 
 NOTES = [
     ((22.86, 279.4), "Power: a LiPo (with protection circuit) feeds the TPL5110 timer only. Every wake interval, or when NEXT is pressed,\n"
-                     "the timer turns Q2 on and the Pico boots, shows the next picture, then pulls TPL_DONE (GP15) high to cut its own power.\n"
-                     "Standby draw is well under 1 uA from the timer. USB on the Pico charges the cell (213 mA) and powers the Pico directly."),
+                     "the timer turns Q2 on and the Pico boots, shows the next picture, then drives GP15 high (DONE, through R18) to cut its own power.\n"
+                     "Standby draw is well under 1 uA from the timer. USB on the Pico charges the cell (213 mA) and powers the Pico directly.\n"
+                     "Q1 blocks a reversed battery. Q3 detects a reversed plug and turns Q4 on, which holds Q1 off even while the charger runs."),
 ]
 
 BLOCKS = [  # (x1, y1, x2, y2, title) dashed frames on the schematic
-    (17.78, 25.4, 162.56, 99.06, "Battery, reverse protection, charger"),
+    (17.78, 25.4, 162.56, 104.14, "Battery, reverse protection, charger"),
     (165.1, 25.4, 368.3, 104.14, "Wake timer, power switch, battery sense"),
     (165.1, 111.76, 271.78, 226.06, "Raspberry Pi Pico"),
     (281.94, 111.76, 400.05, 226.06, "microSD (SPI0)"),

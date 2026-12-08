@@ -41,10 +41,13 @@ PLACE = {
     # wake timer + load switch (top-left)
     "U2": (17.0, 7.0, 180), "R1": (21.5, 4.3, 0), "C3": (21.5, 9.4, 0),
     "R2": (12.2, 4.2, 90), "R3": (12.2, 8.6, 90), "Q2": (12.6, 13.6, 0),
+    "R18": (8.9, 9.6, 90),     # DONE series resistor, next to the timer
     # charger + battery input (right column, beside the battery bay)
     "J4": (48.0, 23.0, 270), "Q1": (52.6, 22.6, 180), "U3": (52.0, 29.2, 0),
-    "C2": (47.6, 29.6, 90), "C1": (56.1, 31.4, 90), "R4": (55.4, 26.4, 0),
-    "R5": (52.6, 34.4, 0), "D2": (48.4, 34.4, 0),
+    "C2": (47.6, 29.6, 90), "C1": (56.6, 29.6, 90), "R4": (55.4, 26.4, 0),
+    "R5": (49.4, 34.4, 180), "D2": (45.6, 34.4, 0),
+    # reversed-battery detector that switches Q1 off (above the battery connector)
+    "Q3": (47.4, 16.6, 0), "R17": (51.4, 16.6, 0), "Q4": (55.2, 16.6, 0), "R16": (56.8, 21.4, 270),
     # OR-ing diode, VSYS bulk cap, battery sense divider
     "D1": (42.4, 38.2, 0), "C4": (38.6, 41.2, 90), "R6": (46.2, 41.4, 0),
     "R7": (49.8, 41.4, 0), "C5": (49.8, 44.2, 0),
@@ -57,15 +60,17 @@ PLACE = {
     "R15": (35.4, 72.2, 0),
     # test points
     "TP1": (8.4, 17.2, 0), "TP2": (36.2, 37.0, 0), "TP3": (35.5, 47.0, 0), "TP4": (35.5, 50.4, 0),
-    # mounting holes (M2.5 standoffs to the back panel)
-    "H1": (3.5, 3.5, 0), "H2": (54.5, 3.5, 0), "H3": (3.2, 72.3, 0), "H4": (55.5, 44.0, 0),
+    # mounting holes (M2.5 standoffs to the back panel). The standoffs stand on the
+    # component side, so H4 sits above the microSD card's way out (the card leaves
+    # the socket towards -y and needs y >= 38.6 to come out completely).
+    "H1": (3.5, 3.5, 0), "H2": (54.5, 3.5, 0), "H3": (3.2, 72.3, 0), "H4": (55.5, 34.5, 0),
 }
 
 # Reference-designator positions where the footprint default collides with neighbours
 REF_POS = {
     "R8": (40.3, 47.0, 90), "R9": (40.3, 50.6, 90), "R10": (40.3, 54.2, 90), "R11": (40.3, 57.8, 90),
     "R12": (40.3, 61.4, 90), "C6": (40.3, 65.0, 90), "C7": (40.3, 68.6, 90),
-    "C5": (49.8, 45.9, 0), "U1": (4.4, 86.0, 90),
+    "C5": (49.8, 45.9, 0), "U1": (4.4, 86.0, 90), "R16": (55.3, 21.4, 90),
 }
 # THT ground pads that get a solid (not thermal) pour connection
 SOLID_GND_PADS = {"J2": {"2"}, "J4": {"2"}}
