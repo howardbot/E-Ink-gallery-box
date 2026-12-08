@@ -187,18 +187,34 @@ def _pictures(folder):
             yield name
 
 
+def _keep_smallest(items, item, count):
+    """Insert item into the sorted list items, keeping only the `count` smallest."""
+    if len(items) >= count and item >= items[-1]:
+        return
+    i = len(items)
+    while i and items[i - 1] > item:
+        i -= 1
+    items.insert(i, item)
+    if len(items) > count:
+        items.pop()
+
+
+def next_names(names, last, count):
+    """Up to `count` names that follow `last` in case-insensitive name order, wrapping
+    round to the start. One pass over `names`, keeping at most 2 * count of them."""
+    last = last.lower() if last else None
+    after = []  # the first names after `last`
+    start = []  # the first names from the start, up to `last`
+    for name in names:
+        item = (name.lower(), name)
+        _keep_smallest(after if last is not None and item[0] > last else start, item, count)
+    return [n for _, n in after] + [n for _, n in start][:count - len(after)]
+
+
 def next_name(names, last):
     """The name after `last` in case-insensitive name order, wrapping round; None if no names."""
-    last = last.lower() if last else None
-    first = after = None
-    for name in names:
-        key = name.lower()
-        if first is None or key < first[0]:
-            first = (key, name)
-        if last is not None and key > last and (after is None or key < after[0]):
-            after = (key, name)
-    best = after or first
-    return best[1] if best else None
+    found = next_names(names, last, 1)
+    return found[0] if found else None
 
 
 def load_bmp(path, buf):
@@ -237,39 +253,50 @@ def load_bmp(path, buf):
             buf[i] ^= 0xFF
 
 
+MAX_SKIPS = 60  # unusable files checked per wake-up before giving up until the next one
+
+
+def _state_file():
+    return SD_MOUNT + "/" + STATE_NAME
+
+
 def load_next_picture(buf):
-    """Mount the card, load the picture after the last one shown into buf, remember it,
-    unmount. Returns the picture's name; raises Problem if there is nothing to show."""
-    mount_sd()
-    try:
-        folder = _image_folder()
-        state = SD_MOUNT + "/" + STATE_NAME
-        last = _read_text(state)
-        first_bad = None
-        for _ in range(20):
-            try:
-                name = next_name(_pictures(folder), last)
-            except OSError as e:
-                raise Problem("card-error", str(e))
-            if name is None:
-                raise Problem("no-pictures", "")
+    """Load the picture after the last one shown into buf; the card must be mounted.
+
+    Returns the picture's name; the caller saves it once the panel shows it.
+    Unusable files are skipped; raises Problem if there is nothing to show.
+    """
+    folder = _image_folder()
+    last = _read_text(_state_file())
+    first_bad = None
+    skipped = 0
+    while skipped < MAX_SKIPS:
+        try:
+            batch = next_names(_pictures(folder), last, 16)
+        except OSError as e:
+            raise Problem("card-error", str(e))
+        if not batch:
+            raise Problem("no-pictures", "")
+        for name in batch:
+            if name == first_bad:  # went all the way round
+                raise Problem("no-pictures", "no usable .bmp files")
             try:
                 load_bmp(folder + "/" + name, buf)
+                return name
             except ValueError as e:  # not a picture we can show: try the next one
                 print("skipping %s: %s" % (name, e))
-                if name == first_bad:
-                    break  # went all the way round
-                if first_bad is None:
-                    first_bad = name
-                last = name
-                continue
             except OSError as e:
                 raise Problem("card-error", "%s: %s" % (name, e))
-            _write_text(state, name)
-            return name
-        raise Problem("no-pictures", "no usable .bmp files")
-    finally:
-        unmount_sd()
+            if first_bad is None:
+                first_bad = name
+            last = name
+            skipped += 1
+            if skipped >= MAX_SKIPS:
+                break
+    # A long run of unusable files: remember how far this wake-up got, so the
+    # next one carries on after them instead of checking the same files again.
+    _write_text(_state_file(), last)
+    raise Problem("no-pictures", "%d unusable .bmp files skipped" % skipped)
 
 
 # --------------------------------------------------------------------------
@@ -435,7 +462,15 @@ def run_once(on_battery=True):
                           ("Battery %.2f V" % volts,), battery=True)
             return "low-battery"
     try:
-        name = load_next_picture(buf)
+        mount_sd()
+        try:
+            name = load_next_picture(buf)
+            show_buffer(buf)
+            # Only now that the panel shows it: if the refresh failed, the next
+            # wake-up tries the same picture again instead of skipping it.
+            _write_text(_state_file(), name)
+        finally:
+            unmount_sd()
     except Problem as p:
         screen = p.args[0]
         detail = p.args[1] if len(p.args) > 1 else ""
@@ -445,7 +480,6 @@ def run_once(on_battery=True):
             lines = tuple(lines) + ("",) + tuple(_wrap(detail, max_lines=3))
         _show_message(buf, screen, title, lines)
         return screen
-    show_buffer(buf)
     _set_screen("")
     print("showing", name)
     return name
@@ -563,7 +597,7 @@ def status():
         mount_sd()
         folder = _image_folder()
         print("pictures in %s: %d" % (folder, sum(1 for _ in _pictures(folder))))
-        print("last shown:", _read_text(SD_MOUNT + "/" + STATE_NAME) or "-")
+        print("last shown:", _read_text(_state_file()) or "-")
     except Problem as p:
         print("card:", p.args)
     finally:

@@ -3,9 +3,13 @@
 # https://github.com/micropython/micropython-lib).
 #
 # Copied into the E-Ink Gallery Box firmware so the frame needs no package
-# install. One change, marked "Gallery Box" below: the two "wait for write to
-# finish" loops give up after 1 s instead of spinning forever when a card stops
-# answering, because a hang would keep the battery switched on.
+# install. Changes, marked "Gallery Box" below:
+# - the two "wait for write to finish" loops give up after 1 s instead of
+#   spinning forever when a card stops answering (a hang would keep the
+#   battery switched on);
+# - a data block the card rejects raises OSError(EIO) instead of returning as
+#   if it had been written, and a multi-block write is still ended with the
+#   stop token.
 #
 # The MIT License (MIT)
 #
@@ -263,7 +267,7 @@ class SDCard:
         if (self.spi.read(1, 0xFF)[0] & 0x1F) != 0x05:
             self.cs(1)
             self.spi.write(b"\xff")
-            return
+            raise OSError(5)  # EIO. Gallery Box: was a silent return, as if written
 
         # wait for write to finish
         self._wait_write()  # Gallery Box: was an unbounded loop
@@ -348,11 +352,14 @@ class SDCard:
             # send the data, keeping the card selected until the stop token
             offset = 0
             mv = memoryview(buf)
-            while nblocks:
-                self.write(_TOKEN_CMD25, mv[offset : offset + 512], False)
-                offset += 512
-                nblocks -= 1
-            self.write_token(_TOKEN_STOP_TRAN)
+            try:
+                while nblocks:
+                    self.write(_TOKEN_CMD25, mv[offset : offset + 512], False)
+                    offset += 512
+                    nblocks -= 1
+            finally:
+                # Gallery Box: end the transfer even when a block was rejected
+                self.write_token(_TOKEN_STOP_TRAN)
 
     def ioctl(self, op, arg):
         if op == 4:  # get number of blocks
