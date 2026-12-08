@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Ink Gallery Box</title>
+<meta name="claude:search" content="Design overview of a small wooden e-paper photo frame: a Raspberry Pi Pico carrier circuit board and a case made of stacked laser-cut plywood layers. Drag the interactive 3D exploded view to see every layer, the display, the board and the battery, then read the pin map, power design, parts list and build steps. Resembles a furniture assembly sheet combined with a PCB design review.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review you can build from, calm and exact
+   IDEA a woodworker's assembly sheet: real parts, exploded, with the board inside
+   PICTURE live 3D exploded view of the eleven plywood layers, display, board and LiPo
+   COLOUR walnut-dark stage, birch and white paper below, solder-mask green as the accent for electronics
+   TYPE Barlow Semi Condensed (drawing-office lettering) + Barlow
+   LAYOUT viewer 60% beside facts + layer legend; phone: title, viewer, legend */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#13100d);--ink:light-dark(#1b1612,#efe7de);--soft:light-dark(#62574d,#b8ab9d);--rule:light-dark(#e6ddd3,#2f2822);--panel:light-dark(#f7f2ec,#1c1713);--wal:#3a2618;--wal2:#24170f;--birch:#d9b98b;--pcb:light-dark(#2f6b3a,#7fc28a);--link:light-dark(#7a4a24,#e2b27f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,Arial,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(28px,3.4vw,38px);font-weight:700;margin-bottom:14px}
+h3{font-size:21px;font-weight:600;margin:22px 0 8px}
+a{color:var(--link)}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.stage{background:radial-gradient(120% 90% at 30% 20%,#4a3121 0%,var(--wal) 45%,var(--wal2) 100%);color:#f3e9dd}
+.stage .lede{color:#dccbb8;max-width:62ch;margin:10px 0 0;font-size:17px}
+.hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);margin-top:26px;align-items:stretch}
+.viewer{position:relative;min-height:540px;border-radius:10px;background:radial-gradient(90% 80% at 50% 40%,#5a3e2a,#2a1b11);overflow:hidden;touch-action:none}
+.viewer canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.viewer .hint{position:absolute;left:14px;bottom:12px;font-size:13px;color:#e8d8c4;background:rgba(20,12,6,.55);padding:4px 10px;border-radius:20px;pointer-events:none}
+.viewer .fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+.side{display:flex;flex-direction:column;gap:18px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:0}
+.facts div{border-top:1px solid rgba(243,233,221,.25);padding-top:8px}
+.facts dt{font-size:13px;color:#cdb9a3}
+.facts dd{margin:0;font:600 clamp(20px,2.2vw,26px)/1.15 "Barlow Semi Condensed",Barlow,sans-serif;white-space:nowrap}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls button{font:500 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid rgba(243,233,221,.35);background:transparent;color:#f3e9dd;cursor:pointer}
+.controls button:hover,.controls button[aria-pressed=true]{background:#f3e9dd;color:var(--wal2)}
+.controls button:focus-visible,input[type=range]:focus-visible,.legend li:focus-visible{outline:2px solid #ffd59a;outline-offset:2px}
+.slider{display:flex;align-items:center;gap:12px;width:100%;font-size:14px;color:#dccbb8}
+input[type=range]{flex:1;accent-color:var(--birch);height:44px}
+.legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px;font-size:14px}
+.legend li{display:flex;gap:8px;align-items:baseline;padding:5px 6px;border-radius:6px;cursor:default;color:#eadccb}
+.legend li:hover,.legend li.on{background:rgba(255,224,170,.14)}
+.legend b{font-weight:600;min-width:3.2em;color:#fff}
+.sw{width:11px;height:11px;border-radius:2px;flex:none;border:1px solid rgba(255,255,255,.35);transform:translateY(1px)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+figure{margin:0}
+figure img{width:100%;height:auto;display:block;border-radius:8px;border:1px solid var(--rule);background:#fff}
+figcaption{font-size:14px;color:var(--soft);margin-top:6px}
+p{margin:0 0 12px;max-width:70ch}
+ul,ol{margin:0 0 12px;padding-left:1.3em}
+li{margin:4px 0}
+.muted{color:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--soft);font-size:14px}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+.power{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:6px 0 4px}
+.row{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.row h4{margin:0 0 2px;font:600 14px Barlow,sans-serif;color:var(--soft)}
+.node{border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:8px 12px;line-height:1.25}
+.node b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:17px}
+.node span{font-size:13px;color:var(--soft)}
+.node.key{border-color:var(--pcb);box-shadow:inset 3px 0 0 var(--pcb)}
+.arr{color:var(--soft);font-size:18px;line-height:1;text-align:center}
+.note{border-left:3px solid var(--pcb);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.paper{background:var(--panel)}
+.steps li{margin:8px 0}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.viewer{min-height:430px}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}.viewer{min-height:360px}.legend{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--soft)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band stage">
+<div class="wrap">
+<h1>E-Ink Gallery Box</h1>
+<p class="lede">A 2.9-inch e-paper picture frame: a Raspberry Pi Pico carrier board with microSD, LiPo charging and a wake timer that cuts all power between pictures, inside a case of eleven stacked 3&nbsp;mm plywood layers. Both were generated as real KiCad and laser-cut files and checked with KiCad's own rule checks.</p>
+<div class="hero">
+<div class="viewer" id="viewer" aria-label="Interactive 3D exploded view of the frame">
+<img class="fallback" id="fallback" src="img/pcb-iso.jpg" alt="3D render of the carrier board">
+<span class="hint" id="hint">Loading 3D model…</span>
+</div>
+<div class="side">
+<dl class="facts">
+<div><dt>Frame</dt><dd>80 × 120 × 33 mm</dd></div>
+<div><dt>Picture</dt><dd>296 × 128 px</dd></div>
+<div><dt>Board, 2-layer</dt><dd>58 × 98 mm</dd></div>
+<div><dt>Timer standby</dt><dd>35 nA typ.</dd></div>
+<div><dt>Wake</dt><dd>~1 h or button</dd></div>
+<div><dt>Rule checks</dt><dd>0 errors</dd></div>
+</dl>
+<div class="controls" role="group" aria-label="Camera">
+<button id="vAngle" aria-pressed="true">Angle</button><button id="vFront" aria-pressed="false">Front</button><button id="vBack" aria-pressed="false">Back</button><button id="vSide" aria-pressed="false">Side</button>
+</div>
+<label class="slider" for="explode">Explode<input type="range" id="explode" min="0" max="100" value="60"></label>
+<ul class="legend" id="legend"></ul>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band">
+<div class="wrap grid2">
+<div>
+<h2>The board turns the breadboard into one part</h2>
+<p>The Pico is soldered flat by its castellated edge (headers also fit). Everything else the breadboard sketch had is on the board: the display's cable is soldered to nine labelled pads, the microSD socket is a push-push Hirose part, and the battery plugs into a JST-PH socket. The battery is taped into the marked bay on the same side.</p>
+<ul>
+<li><b>Display pins match Waveshare's Pico examples</b> (DIN 11, CLK 10, CS 9, DC 8, RST 12, BUSY 13), so their demo code runs unchanged.</li>
+<li><b>microSD on SPI0, GP4–GP7</b>, chosen because those pins sit on the Pico's inner row and route without crossing under the module.</li>
+<li><b>One button on the top edge</b> (right-angle switch) wakes the frame for the next picture, pushed by a wooden slider in the case.</li>
+<li><b>Pico W ready:</b> no copper under the antenna end, and the USB port sits at the board edge facing an opening in the side wall.</li>
+</ul>
+<p class="muted">40 parts, 28 of them surface-mount with JLCPCB part numbers for optional assembly. Electrical rules check: 0 errors, 0 warnings. Design rules check: 0 errors, 0 unconnected pads, schematic and board match.</p>
+</div>
+<figure><img src="img/pcb-iso.jpg" alt="Perspective render of the carrier board with the Pico, microSD socket and battery bay" loading="lazy"><figcaption>Component side, which faces the back panel. KiCad 3D render.</figcaption></figure>
+</div>
+<div class="wrap grid3" style="margin-top:22px">
+<figure><img src="img/pcb-top.jpg" alt="Top view of the board" loading="lazy"><figcaption>Top: timer top-left, charger right, microSD above the Pico.</figcaption></figure>
+<figure><img src="img/pcb-bottom.jpg" alt="Bottom view of the board" loading="lazy"><figcaption>Back: faces the display; only through-hole pins stick out.</figcaption></figure>
+<figure><img src="img/schematic.png" alt="Schematic of the carrier board" loading="lazy"><figcaption>Schematic (also in <code>pcb/fab/schematic.pdf</code>).</figcaption></figure>
+</div>
+</section>
+
+<section class="band paper">
+<div class="wrap grid2">
+<div>
+<h2>It sleeps at nanoamps, not milliamps</h2>
+<p>A Pico in its deepest sleep still draws around a milliamp through its regulator, which would empty a small LiPo in weeks. Instead a TI TPL5110 timer, powered straight from the battery, switches the Pico's supply on through a P-MOSFET. The Pico shows the next picture, then raises GP15 (DONE) and the timer cuts its own power until the next interval. Pressing the top button starts a cycle immediately.</p>
+<div class="power" aria-label="Power path">
+<div class="row"><h4>On battery</h4><div class="node"><b>LiPo 3.7 V</b><span>JST-PH socket J4</span></div><span class="arr">↓</span><div class="node"><b>Q1</b><span>reverse-battery guard</span></div><span class="arr">↓</span><div class="node key"><b>TPL5110 + Q2</b><span>switched on for one picture</span></div><span class="arr">↓</span><div class="node"><b>D1</b><span>OR-ing diode</span></div><span class="arr">↓</span><div class="node"><b>Pico VSYS</b><span>3V3 out to display and SD</span></div></div>
+<div class="row"><h4>On USB</h4><div class="node"><b>USB on the Pico</b><span>through the side wall</span></div><span class="arr">↓</span><div class="node"><b>Pico VBUS</b><span>also powers the Pico directly</span></div><span class="arr">↓</span><div class="node key"><b>MCP73831</b><span>charges at 213 mA</span></div><span class="arr">↓</span><div class="node"><b>LiPo</b><span>red LED while charging</span></div></div>
+</div>
+<p class="note">Wake interval is set by R1: 124&nbsp;kΩ ≈ 59&nbsp;min, 169&nbsp;kΩ ≈ 2&nbsp;h (the timer's maximum), 93.1&nbsp;kΩ ≈ 30&nbsp;min, from TI's TPL5110 formula. With a 600&nbsp;mAh cell and one picture an hour, an estimate of about 0.03&nbsp;mAh per wake gives roughly one to two years per charge; your firmware's on-time decides the real number.</p>
+</div>
+<div>
+<h3>Pin map for firmware</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Signal</th><th>Pico</th><th>Note</th></tr></thead>
+<tbody id="pins"></tbody>
+</table></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>The case is a stack of eleven identical-size layers</h2>
+<p>Every layer is 80 × 120 mm cut from 3&nbsp;mm plywood, so one 600 × 300 mm sheet holds them all. Glued in order they make a 33&nbsp;mm deep shadow box: a two-layer front, a black mat whose opening is the picture area, a pocket that locates the display, six spacer rings for the electronics and a removable back held by four screws. The USB opening, the button slot, the LED window and the standoff holes are computed from the board layout, so they line up by construction.</p>
+<div class="grid2" style="margin-top:18px">
+<div class="scroll"><table class="stack">
+<thead><tr><th>Layer</th><th>Depth</th><th>What it does</th></tr></thead>
+<tbody id="layers"></tbody>
+</table></div>
+<figure><img src="img/cross-section.png" alt="Cross-section of the stacked frame with display, board and battery" loading="lazy"><figcaption>Section through the centre: about 4&nbsp;mm spare behind the display, 8&nbsp;mm standoffs to the back.</figcaption></figure>
+</div>
+<figure style="margin-top:22px"><img src="img/frame-parts.png" alt="Drawings of all twelve case parts" loading="lazy"><figcaption>All parts. Red lines in the SVG files are cuts, blue are optional engraved labels. Layer S5 is cut in two pieces because the button slot and the USB opening both pass through it.</figcaption></figure>
+</div>
+</section>
+
+<section class="band paper">
+<div class="wrap grid2">
+<div>
+<h2>Build it</h2>
+<ol class="steps">
+<li><b>Order the board.</b> Upload <code>pcb/fab/eink-gallery-box-gerbers.zip</code> to JLCPCB, PCBWay or similar: 2 layers, 1.6&nbsp;mm, default options. For assembly of the small parts add <code>bom-jlcpcb.csv</code> and <code>cpl-jlcpcb.csv</code> and check the part rotations in their preview.</li>
+<li><b>Cut the case.</b> Send <code>enclosure/cut-files/cut-sheet-600x300.svg</code> to a laser service in 3&nbsp;mm plywood (put F1 on nicer veneer if you like), or print <code>template-1to1.pdf</code> at 100&nbsp;% and cut with a scroll saw.</li>
+<li><b>Solder.</b> Small parts first (if not assembled), then the Pico flat, the switch and the battery socket.</li>
+<li><b>Finish the wood.</b> Paint the MAT layer matte black; oil or wax the front.</li>
+<li><b>Glue the stack</b> F1 to S6 with toothpicks in the corner holes for alignment. Drop the wooden button into S5's slot before S6 goes on and keep glue away from it.</li>
+<li><b>Connect the display.</b> Cut the Dupont ends off the Waveshare cable and solder the wires into the labelled pads from the back of the board. Seat the module in the pocket, picture forward, cable end down.</li>
+<li><b>Close it.</b> Screw the board to the back panel on four M2.5 × 8&nbsp;mm standoffs, tape the LiPo in its bay, show a test image, nudge the display square in the window, tape it, add a strip of soft foam between display and board, and screw the back on.</li>
+</ol>
+</div>
+<div>
+<h3>Parts to buy besides the board</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Qty</th><th>Part</th><th>Note</th></tr></thead>
+<tbody id="buy"></tbody>
+</table></div>
+<h3>Check before you cut</h3>
+<ul>
+<li>Measure your display module. The pocket assumes a 38.0 × 89.5&nbsp;mm board (Waveshare's listed size) and gives ±2&nbsp;mm up and down so the picture can be centred by eye; change <code>MOD_W</code>/<code>MOD_H</code> in <code>tools/gen_enclosure.py</code> if yours differs.</li>
+<li>JST-PH batteries are sold with both polarities. Match the red wire to the + on the board. Q1 protects against a reversed cell only while USB is unplugged.</li>
+<li>If the top button feels dead, sand the underside of its head a little; if it clicks too early, add a paper shim.</li>
+<li>KiCad lists one warning, “footprint does not match library” for the Pico. It appears even for an untouched footprint from KiCad 10's own library.</li>
+<li>This is revision 1.0 and has not been built yet: order the five-board minimum and test one before relying on it.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<h3 style="margin-top:0">Where everything lives</h3>
+<p><code>pcb/</code> KiCad 10 project · <code>pcb/fab/</code> Gerbers, BOMs, pick-and-place, STEP, schematic PDF · <code>enclosure/</code> laser files, DXF, printable template · <code>tools/</code> the generators: edit <code>tools/design.py</code> and run <code>tools/build_pcb.sh</code>, then <code>tools/export_fab.sh</code> and <code>tools/gen_enclosure.py</code>.</p>
+</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const PINS=[["E-paper DIN","GP11","SPI1 TX"],["E-paper CLK","GP10","SPI1 SCK"],["E-paper CS","GP9",""],["E-paper DC","GP8",""],["E-paper RST","GP12",""],["E-paper BUSY","GP13","input"],["E-paper PWR","GP14","10k pull-up, newer modules only"],["SD MISO","GP4","SPI0 RX"],["SD CS","GP5","SPI0 CSn"],["SD SCK","GP6","SPI0 SCK"],["SD MOSI","GP7","SPI0 TX"],["SD card detect","GP22","enable the internal pull-up"],["Power done","GP15","drive high when finished: power is cut"],["Battery voltage","GP26 / ADC0","reads VBAT ÷ 2 while on battery"],["USB present","GP24 (Pico)","WL_GPIO2 on a Pico W"]];
+const LAYERS={F1:["0–3 mm","Front face, the visible wood"],F2:["3–6 mm","Second front layer, 46 × 84 mm window"],MAT:["6–9 mm","Black mat, opening = picture area"],DISP:["9–12 mm","Pocket that locates the display"],S1:["12–15 mm","Spacer ring"],S2:["15–18 mm","Spacer ring"],S3:["18–21 mm","Spacer, USB opening"],S4:["21–24 mm","Spacer, USB opening"],S5:["24–27 mm","Spacer, USB opening, button slot"],S6:["27–30 mm","Spacer, USB opening"],BACK:["30–33 mm","Back: screws, LED window, BOOTSEL hole, wall hook"],BUTTON:["in S5","Wooden slider that presses the switch"]};
+const BUY=[["1","Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W","W versions add Wi-Fi"],["1","Waveshare 2.9inch e-Paper Module (296 × 128)","comes with the cable you solder"],["1","LiPo 3.7 V with protection board, JST-PH 2.0 plug","up to 32 × 42 × 6 mm, e.g. 503040"],["1","C&K PTS645VL31-2 LFS right-angle tactile switch","hand-soldered"],["1","JST S2B-PH-K-S side-entry socket","LCSC C173752"],["4","M2.5 × 8 mm standoffs + 8 M2.5 × 5 mm screws","board to back panel"],["4","M2.5 × 10 mm or #2 × 3/8 in wood screws","back panel to stack"],["1","microSD card","any small size"],["1","3 mm plywood, about 600 × 300 mm","plus wood glue"]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("pins").innerHTML=PINS.map(r=>`<tr><td data-l="Signal">${esc(r[0])}</td><td data-l="Pico" style="white-space:nowrap">${esc(r[1])}</td><td data-l="Note">${esc(r[2])}</td></tr>`).join("");
+document.getElementById("buy").innerHTML=BUY.map(r=>`<tr><td data-l="Qty" class="n">${esc(r[0])}</td><td data-l="Part">${esc(r[1])}</td><td data-l="Note">${esc(r[2])}</td></tr>`).join("");
+document.getElementById("layers").innerHTML=Object.entries(LAYERS).map(([k,v])=>`<tr><td data-l="Layer"><b>${k}</b></td><td data-l="Depth" class="n">${v[0]}</td><td data-l="What it does">${esc(v[1])}</td></tr>`).join("");
+
+const box=document.getElementById("viewer"),hint=document.getElementById("hint"),legend=document.getElementById("legend");
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function fail(msg){hint.textContent=msg;document.getElementById("fallback").style.display="block";}
+if(!window.THREE||!THREE.OrbitControls){fail("3D viewer unavailable, showing a render");}
+else{
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}catch(e){renderer=null;}
+if(!renderer){fail("WebGL is off, showing a render");}
+else{
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+box.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(30,1,1,3000);
+const ctl=new THREE.OrbitControls(cam,renderer.domElement);
+ctl.target.set(0,0,-58);ctl.enablePan=false;ctl.enableZoom=false;
+scene.add(new THREE.HemisphereLight(0xfff4e6,0x2a1a10,0.85));
+const sun=new THREE.DirectionalLight(0xffffff,0.75);sun.position.set(120,180,260);scene.add(sun);
+const back=new THREE.DirectionalLight(0xffe0c0,0.35);back.position.set(-160,-60,-240);scene.add(back);
+function grain(base,dark,seed){const c=document.createElement("canvas");c.width=256;c.height=256;const g=c.getContext("2d");g.fillStyle=base;g.fillRect(0,0,256,256);let s=seed;const r=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<90;i++){g.strokeStyle=dark;g.globalAlpha=.05+r()*.12;g.lineWidth=.6+r()*2.2;const y=r()*256;g.beginPath();g.moveTo(0,y);for(let x=0;x<=256;x+=16)g.lineTo(x,y+Math.sin(x/40+i)*3*r());g.stroke();}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/90,1/90);return t;}
+const TEX={walnut:grain("#7a4d2c","#2a170b",7),birch:grain("#dcbf93","#9c7b52",11),birch2:grain("#d2b282","#8f6f47",23)};
+function epaper(){const c=document.createElement("canvas");c.width=128;c.height=296;const g=c.getContext("2d");const sky=g.createLinearGradient(0,0,0,296);sky.addColorStop(0,"#fff");sky.addColorStop(1,"#bbb");g.fillStyle=sky;g.fillRect(0,0,128,296);g.fillStyle="#fff";g.beginPath();g.arc(88,70,18,0,7);g.fill();const hills=[[150,"#8a8a8a"],[185,"#555"],[230,"#262626"]];hills.forEach(([y,col],k)=>{g.fillStyle=col;g.beginPath();g.moveTo(0,296);for(let x=0;x<=128;x+=4)g.lineTo(x,y+Math.sin(x/(11+k*5)+k)*(14-k*3)+Math.sin(x/5+k)*2);g.lineTo(128,296);g.fill();});g.fillStyle="#111";for(let i=0;i<3;i++){g.fillRect(24+i*9,252-i*16,3,34+i*16);g.beginPath();g.moveTo(25+i*9,238-i*18);g.lineTo(17+i*9,262-i*16);g.lineTo(33+i*9,262-i*16);g.fill();}
+const d=g.getImageData(0,0,128,296),p=d.data,w=128;const L=new Float32Array(128*296);for(let i=0;i<L.length;i++)L[i]=p[i*4];for(let y=0;y<296;y++)for(let x=0;x<128;x++){const i=y*w+x,o=L[i],n=o<128?0:255,e=o-n;L[i]=n;if(x+1<w)L[i+1]+=e*7/16;if(y+1<296){if(x)L[i+w-1]+=e*3/16;L[i+w]+=e*5/16;if(x+1<w)L[i+w+1]+=e/16;}}for(let i=0;i<L.length;i++){const v=L[i]>127?236:28;p[i*4]=p[i*4+1]=p[i*4+2]=v;}g.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;return t;}
+const groups=[];let OW=80,OH=120;
+const slotOf={F1:0,F2:1,MAT:2,DISP:3,S1:4,S2:5,S3:6,S4:7,S5:8,S6:9,BUTTON:8,PCB:10.6,BACK:13.5,MODULE:3};
+function addGroup(name,obj,color,label){const g=new THREE.Group();g.add(obj);g.userData={name,slot:slotOf[name],z:obj.position.z};scene.add(g);groups.push(g);if(label){const li=document.createElement("li");li.tabIndex=0;li.innerHTML=`<span class="sw" style="background:${color}"></span><b>${name}</b><span>${label}</span>`;const on=v=>{li.classList.toggle("on",v);g.traverse(o=>{if(o.material&&o.material.emissive)o.material.emissive.setHex(v?0x553311:0);});draw();};li.addEventListener("mouseenter",()=>on(true));li.addEventListener("mouseleave",()=>on(false));li.addEventListener("focus",()=>on(true));li.addEventListener("blur",()=>on(false));legend.appendChild(li);}return g;}
+const P=(x,y)=>new THREE.Vector2(x-OW/2,-(y-OH/2));
+function build(data){OW=data.outer[0];OH=data.outer[1];
+const short={F1:"Front face",F2:"Front, inner",MAT:"Black mat",DISP:"Display pocket",S1:"Spacer",S2:"Spacer",S3:"Spacer + USB",S4:"Spacer + USB",S5:"Spacer + button",S6:"Spacer + USB",BACK:"Back panel",BUTTON:"Button"};
+data.parts.forEach((part,idx)=>{const shapes=part.shapes.map(sh=>{const s=new THREE.Shape(sh.outer.map(q=>P(q[0],q[1])));sh.holes.forEach(h=>s.holes.push(new THREE.Path(h.map(q=>P(q[0],q[1])))));return s;});
+const geo=new THREE.ExtrudeGeometry(shapes,{depth:part.t,bevelEnabled:false,curveSegments:4});
+const tex=part.name==="F1"?TEX.walnut:part.name==="MAT"?null:(idx%2?TEX.birch:TEX.birch2);
+const mat=new THREE.MeshStandardMaterial({color:part.name==="MAT"?0x1d1d1f:0xffffff,map:tex,roughness:part.name==="MAT"?.95:.8,metalness:0});
+const m=new THREE.Mesh(geo,mat);m.position.z=-(part.z0+part.t);
+m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,25),new THREE.LineBasicMaterial({color:0x2a1a10,transparent:true,opacity:.35})));
+addGroup(part.name,m,part.name==="F1"?"#7a4d2c":part.name==="MAT"?"#1d1d1f":"#d9b98b",short[part.name]);});
+// display module: blue board, grey glass, dithered picture
+const md=data.module,mod=new THREE.Group();
+const pcbM=new THREE.Mesh(new THREE.BoxGeometry(md.w,md.h,1.6),new THREE.MeshStandardMaterial({color:0x1f4e8c,roughness:.6}));pcbM.position.set(0,-(md.cy-OH/2),-(md.z+1.1+0.8));mod.add(pcbM);
+const glass=new THREE.Mesh(new THREE.BoxGeometry(36.7,79,1.1),new THREE.MeshStandardMaterial({color:0xd6d6d2,roughness:.35}));glass.position.set(0,-(md.cy-OH/2),-(md.z+0.55));mod.add(glass);
+const aa=new THREE.Mesh(new THREE.PlaneGeometry(md.aa[2],md.aa[3]),new THREE.MeshStandardMaterial({map:epaper(),roughness:.9}));aa.position.set(0,-((md.aa[1]+md.aa[3]/2)-OH/2),-md.z+0.02);mod.add(aa);
+addGroup("MODULE",mod,"#1f4e8c","E-paper module");
+// carrier board with KiCad renders on both faces, and the LiPo
+const L=new THREE.TextureLoader(),pc=data.pcb;
+const side=new THREE.MeshStandardMaterial({color:0x26402a,roughness:.7});
+const top=new THREE.MeshStandardMaterial({map:L.load("img/pcb-tex-top.jpg",draw),roughness:.55});
+const bot=new THREE.MeshStandardMaterial({map:L.load("img/pcb-tex-bottom.jpg",draw),roughness:.55});
+const board=new THREE.Mesh(new THREE.BoxGeometry(pc.w,pc.h,pc.t),[side,side,side,side,bot,top]);
+board.position.set((pc.x+pc.w/2)-OW/2,-((pc.y+pc.h/2)-OH/2),-(pc.z+pc.t/2));
+const cell=new THREE.Mesh(new THREE.BoxGeometry(30,40,5.2),new THREE.MeshStandardMaterial({color:0xaeb8c4,roughness:.4,metalness:.3}));
+cell.position.set((OW-(pc.x+18))-OW/2,-((pc.y+42)-OH/2),-(pc.z+pc.t+2.8));
+const eg=new THREE.Group();eg.add(board);eg.add(cell);
+addGroup("PCB",eg,"#2f6b3a","Board + LiPo");
+hint.textContent="Drag to turn it";}
+let ex=.6;const GAP=11;
+function apply(){groups.forEach(g=>{g.position.z=-g.userData.slot*GAP*ex;});}
+function draw(){renderer.render(scene,cam);}
+function size(){const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const d=fitDist(),v=cam.position.clone().sub(ctl.target);if(v.length()>1){v.setLength(d);cam.position.copy(ctl.target).add(v);ctl.update();}draw();}
+const VIEWS={vAngle:[.5,.3,.81],vFront:[0,0,1],vBack:[-.78,.3,-.55],vSide:[1,.1,0]};let cur="vAngle";
+function fitDist(){const t=Math.tan(cam.fov*Math.PI/360),a=cam.aspect||1;return Math.max(190/(2*t),230/(2*t*a));}
+function view(id){cur=id;const v=VIEWS[id],n=Math.hypot(v[0],v[1],v[2]),d=fitDist();cam.position.set(v[0]/n*d,v[1]/n*d,-58+v[2]/n*d);ctl.update();Object.keys(VIEWS).forEach(k=>document.getElementById(k).setAttribute("aria-pressed",k===id));draw();}
+Object.keys(VIEWS).forEach(k=>document.getElementById(k).addEventListener("click",()=>view(k)));
+const range=document.getElementById("explode");
+range.addEventListener("input",()=>{ex=range.value/100;apply();draw();});
+ctl.addEventListener("change",draw);
+const ro=new ResizeObserver(size);ro.observe(box);
+fetch("enclosure.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{build(d);view("vAngle");
+if(reduce){ex=.6;apply();draw();return;}
+const t0=performance.now();ex=0;(function step(t){const k=Math.min(1,(t-t0)/1600),e=1-Math.pow(1-k,3);ex=.6*e;range.value=Math.round(ex*100);apply();draw();if(k<1)requestAnimationFrame(step);})(t0);
+}).catch(()=>fail("Could not load the model data, showing a render"));
+}}
+}
+</script>
+</body>
+</html>

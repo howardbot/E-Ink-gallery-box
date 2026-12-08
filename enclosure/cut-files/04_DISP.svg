@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="84.00mm" height="124.00mm" viewBox="0.000 0.000 84.000 124.000">
+<path d="M 80.000 2.000 L 80.518 2.068 L 81.000 2.268 L 81.414 2.586 L 81.732 3.000 L 81.932 3.482 L 82.000 4.000 L 82.000 120.000 L 81.932 120.518 L 81.732 121.000 L 81.414 121.414 L 81.000 121.732 L 80.518 121.932 L 80.000 122.000 L 4.000 122.000 L 3.482 121.932 L 3.000 121.732 L 2.586 121.414 L 2.268 121.000 L 2.068 120.518 L 2.000 120.000 L 2.000 4.000 L 2.068 3.482 L 2.268 3.000 L 2.586 2.586 L 3.000 2.268 L 3.482 2.068 L 4.000 2.000 Z" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<path d="M 60.700 18.300 L 60.855 18.320 L 61.000 18.380 L 61.124 18.476 L 61.220 18.600 L 61.280 18.745 L 61.300 18.900 L 61.300 111.200 L 61.280 111.355 L 61.220 111.500 L 61.124 111.624 L 61.000 111.720 L 60.855 111.780 L 60.700 111.800 L 23.300 111.800 L 23.145 111.780 L 23.000 111.720 L 22.876 111.624 L 22.780 111.500 L 22.720 111.355 L 22.700 111.200 L 22.700 18.900 L 22.720 18.745 L 22.780 18.600 L 22.876 18.476 L 23.000 18.380 L 23.145 18.320 L 23.300 18.300 Z" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="6.500" cy="6.500" r="1.000" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="77.500" cy="6.500" r="1.000" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="6.500" cy="117.500" r="1.000" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="77.500" cy="117.500" r="1.000" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<text x="42.00" y="7.50" font-family="Helvetica, Arial, sans-serif" font-size="2.40" text-anchor="middle" fill="none" stroke="#0000ff" stroke-width="0.1">DISP  back face  TOP</text>
+<text x="42.00" y="118.00" font-family="Helvetica, Arial, sans-serif" font-size="2.00" text-anchor="middle" fill="none" stroke="#0000ff" stroke-width="0.1">display cable end down</text>
+</svg>
