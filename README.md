@@ -14,7 +14,7 @@ This repo now contains a complete, checked design for both halves of the concept
 | Spec | |
 |---|---|
 | Frame | 80 × 120 × 33 mm, picture area 29 × 67 mm (296 × 128 px) |
-| Board | 58 × 98 mm, 2 layers, 1.6 mm, 28 SMD parts (JLCPCB part numbers included) |
+| Board | 58 × 98 mm, 2 layers, 1.6 mm, 33 SMD parts (JLCPCB part numbers included) |
 | Display | Waveshare 2.9inch e-Paper Module (V2, SSD1680), black/white |
 | Brain | Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W (same footprint) |
 | Power | LiPo 3.7 V up to 32 × 42 × 6 mm (e.g. 503040, 500-800 mAh), charged over the Pico's USB |
@@ -48,7 +48,7 @@ Change the wake interval by changing R1: 124 kΩ ≈ 59 min, 169 kΩ ≈ 2 h (ma
 | E-paper PWR | GP14 | 10k pull-up; only newer 9-pin modules have this pin |
 | microSD MISO / CS / SCK / MOSI | GP4 / GP5 / GP6 / GP7 | SPI0 |
 | microSD card detect | GP22 | enable the internal pull-up |
-| Power off ("DONE") | GP15 | drive high when finished |
+| Power off ("DONE") | GP15 | drive high when finished (reaches the timer through a 4.7 kΩ resistor) |
 | Battery voltage | GP26 / ADC0 | reads VBAT ÷ 2 (valid while running on battery) |
 | USB present | GP24 (Pico) / WL_GPIO2 (Pico W) | built into the Pico |
 | Free | GP0-GP3, GP16-GP21, GP27, GP28 | not routed |
@@ -85,6 +85,8 @@ Stack order, front to back: `F1` (front, use your nicest wood) · `F2` · `MAT` 
 6. Show a test image, slide the display until the picture is square in the mat, tape it, add a strip of soft foam between display and board, and screw the back on.
 
 The USB port is reachable through the opening in the left side (seen from the front). The back panel has a hole to watch the charge LED, a hole to press the Pico's BOOTSEL button with a toothpick (hold it while plugging in USB to flash firmware), and a keyhole for wall hanging.
+
+To swap the microSD card, unscrew the back panel and lift it out with the board still on it. The card pops out towards the top of the board, clear of the standoffs.
 
 ## Firmware
 
@@ -194,10 +196,10 @@ On battery, R1 sets the interval (see *How it works*). On USB the timer chip doe
 
 ## Check before you cut / known caveats
 - **Measure your display module.** The pocket assumes the 38.0 × 89.5 mm board Waveshare lists, with ±2 mm of up/down play so you can centre the picture by eye. Change `MOD_W` / `MOD_H` in `tools/gen_enclosure.py` if yours differs.
-- **Battery polarity:** JST-PH LiPos are sold with both polarities; match red to **+**. Q1 protects against a reversed cell only while USB is unplugged.
+- **Battery polarity:** JST-PH LiPos are sold with both polarities; match red to **+**. A reversed cell is blocked, also while USB is charging (Q3 notices the reversed plug and Q4 holds Q1 off), but the frame only runs once the plug is the right way round.
 - **Button feel:** if the wooden button doesn't click, sand the underside of its head a little; if it clicks too early, add a paper shim.
 - KiCad's DRC lists one warning: the Pico footprint "does not match library". This happens even with an untouched footprint from KiCad 10's own library.
-- This is revision 1.0 and has not been built yet. Order the 5-board minimum and test one before relying on it.
+- This is revision 1.1 and has not been built yet. Order the 5-board minimum and test one before relying on it.
 
 ## Repository layout
 

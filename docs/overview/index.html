@@ -121,7 +121,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background
 <li><b>One button on the top edge</b> (right-angle switch) wakes the frame for the next picture, pushed by a wooden slider in the case.</li>
 <li><b>Pico W ready:</b> no copper under the antenna end, and the USB port sits at the board edge facing an opening in the side wall.</li>
 </ul>
-<p class="muted">40 parts, 28 of them surface-mount with JLCPCB part numbers for optional assembly. Electrical rules check: 0 errors, 0 warnings. Design rules check: 0 errors, 0 unconnected pads, schematic and board match.</p>
+<p class="muted">45 parts, 33 of them surface-mount with JLCPCB part numbers for optional assembly. Electrical rules check: 0 errors, 0 warnings. Design rules check: 0 errors, 0 unconnected pads, schematic and board match.</p>
 </div>
 <figure><img src="img/pcb-iso.jpg" alt="Perspective render of the carrier board with the Pico, microSD socket and battery bay" loading="lazy"><figcaption>Component side, which faces the back panel. KiCad 3D render.</figcaption></figure>
 </div>
@@ -191,10 +191,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background
 <h3>Check before you cut</h3>
 <ul>
 <li>Measure your display module. The pocket assumes a 38.0 × 89.5&nbsp;mm board (Waveshare's listed size) and gives ±2&nbsp;mm up and down so the picture can be centred by eye; change <code>MOD_W</code>/<code>MOD_H</code> in <code>tools/gen_enclosure.py</code> if yours differs.</li>
-<li>JST-PH batteries are sold with both polarities. Match the red wire to the + on the board. Q1 protects against a reversed cell only while USB is unplugged.</li>
+<li>JST-PH batteries are sold with both polarities. Match the red wire to the + on the board. A reversed cell is blocked, also while USB is charging: Q3 notices the reversed plug and Q4 holds Q1 off.</li>
 <li>If the top button feels dead, sand the underside of its head a little; if it clicks too early, add a paper shim.</li>
 <li>KiCad lists one warning, “footprint does not match library” for the Pico. It appears even for an untouched footprint from KiCad 10's own library.</li>
-<li>This is revision 1.0 and has not been built yet: order the five-board minimum and test one before relying on it.</li>
+<li>This is revision 1.1 and has not been built yet: order the five-board minimum and test one before relying on it.</li>
 </ul>
 </div>
 </div>
@@ -211,7 +211,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 {
-const PINS=[["E-paper DIN","GP11","SPI1 TX"],["E-paper CLK","GP10","SPI1 SCK"],["E-paper CS","GP9",""],["E-paper DC","GP8",""],["E-paper RST","GP12",""],["E-paper BUSY","GP13","input"],["E-paper PWR","GP14","10k pull-up, newer modules only"],["SD MISO","GP4","SPI0 RX"],["SD CS","GP5","SPI0 CSn"],["SD SCK","GP6","SPI0 SCK"],["SD MOSI","GP7","SPI0 TX"],["SD card detect","GP22","enable the internal pull-up"],["Power done","GP15","drive high when finished: power is cut"],["Battery voltage","GP26 / ADC0","reads VBAT ÷ 2 while on battery"],["USB present","GP24 (Pico)","WL_GPIO2 on a Pico W"]];
+const PINS=[["E-paper DIN","GP11","SPI1 TX"],["E-paper CLK","GP10","SPI1 SCK"],["E-paper CS","GP9",""],["E-paper DC","GP8",""],["E-paper RST","GP12",""],["E-paper BUSY","GP13","input"],["E-paper PWR","GP14","10k pull-up, newer modules only"],["SD MISO","GP4","SPI0 RX"],["SD CS","GP5","SPI0 CSn"],["SD SCK","GP6","SPI0 SCK"],["SD MOSI","GP7","SPI0 TX"],["SD card detect","GP22","enable the internal pull-up"],["Power done","GP15","drive high when finished: power is cut (4.7 kΩ to the timer)"],["Battery voltage","GP26 / ADC0","reads VBAT ÷ 2 while on battery"],["USB present","GP24 (Pico)","WL_GPIO2 on a Pico W"]];
 const LAYERS={F1:["0–3 mm","Front face, the visible wood"],F2:["3–6 mm","Second front layer, 46 × 84 mm window"],MAT:["6–9 mm","Black mat, opening = picture area"],DISP:["9–12 mm","Pocket that locates the display"],S1:["12–15 mm","Spacer ring"],S2:["15–18 mm","Spacer ring"],S3:["18–21 mm","Spacer, USB opening"],S4:["21–24 mm","Spacer, USB opening"],S5:["24–27 mm","Spacer, USB opening, button slot"],S6:["27–30 mm","Spacer, USB opening"],BACK:["30–33 mm","Back: screws, LED window, BOOTSEL hole, wall hook"],BUTTON:["in S5","Wooden slider that presses the switch"]};
 const BUY=[["1","Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W","W versions add Wi-Fi"],["1","Waveshare 2.9inch e-Paper Module (296 × 128)","comes with the cable you solder"],["1","LiPo 3.7 V with protection board, JST-PH 2.0 plug","up to 32 × 42 × 6 mm, e.g. 503040"],["1","C&K PTS645VL31-2 LFS right-angle tactile switch","hand-soldered"],["1","JST S2B-PH-K-S side-entry socket","LCSC C173752"],["4","M2.5 × 8 mm standoffs + 8 M2.5 × 5 mm screws","board to back panel"],["4","M2.5 × 10 mm or #2 × 3/8 in wood screws","back panel to stack"],["1","microSD card","any small size"],["1","3 mm plywood, about 600 × 300 mm","plus wood glue"]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

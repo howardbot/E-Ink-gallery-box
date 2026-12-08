@@ -88,7 +88,11 @@ def add_label(net, at, d, key):
 
 
 def field_override(lib_id, rot, name, X, Y):
-    """Readable Reference/Value placement for small two/three-pin parts."""
+    """Readable Reference/Value placement for small two/three-pin parts.
+
+    Returns (position, angle, justify) as they should *look* on the sheet; tidy_field()
+    converts them to KiCad's stored form, which is relative to the symbol's rotation.
+    """
     if name not in ("Reference", "Value"):
         return None
     k = 0 if name == "Reference" else 1
@@ -98,11 +102,29 @@ def field_override(lib_id, rot, name, X, Y):
         return (r2(X), r2(Y - 2.54 + 5.08 * k)), 0, None   # horizontal: above / below
     if lib_id in ("Device:LED", "Device:D_Schottky"):
         return (r2(X), r2(Y - 2.54 + 5.08 * k)), 0, None
+    if lib_id.startswith("Battery_Management:MCP73831"):   # body is X+-7.62, Y+-5.08
+        if k == 0:
+            return (r2(X - 7.62), r2(Y - 6.35)), 0, "left"     # above the top-left corner
+        return (r2(X + 2.54), r2(Y + 7.62)), 0, "left"         # below, right of the VSS pin
     if lib_id.startswith("Transistor_FET:"):
         if rot == 0:
             return (r2(X + 5.08), r2(Y - 1.27 + 2.54 * k)), 0, "left"
         return (r2(X - 5.08), r2(Y - 1.27 + 2.54 * k)), 0, "right"
     return None
+
+
+def tidy_field(lib_id, rot, name, X, Y):
+    """field_override() in stored form: KiCad turns field text with the symbol (so a
+    horizontal resistor needs angle 90 to read horizontally) and mirrors left/right
+    justification on symbols turned by 180 degrees."""
+    t = field_override(lib_id, rot, name, X, Y)
+    if t is None:
+        return None
+    pos, angle, just = t
+    angle = (angle - rot) % 180
+    if just and rot % 360 == 180:
+        just = {"left": "right", "right": "left"}[just]
+    return pos, angle, just
 
 
 def add_symbol_instance(lib_id, ref, value, at, rot, fields=None, key=None, in_bom=True, on_board=True, dnp=False):
@@ -136,7 +158,7 @@ def add_symbol_instance(lib_id, ref, value, at, rot, fields=None, key=None, in_b
         tx, ty = xform(X, Y, rot, px, py)
         ang = (ang + rot) % 180
         just = None
-        tidy = field_override(lib_id, rot, name, X, Y)
+        tidy = tidy_field(lib_id, rot, name, X, Y)
         if tidy:
             (tx, ty), ang, just = tidy
         inst.append(prop(name, val, (tx, ty), hide=hidden, angle=ang, justify=just))
