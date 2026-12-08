@@ -527,6 +527,32 @@ class TestBattery(Base):
         self.assertEqual(board.panel.shown[-1], panel_image(pattern(13)))  # c, then a skipped -> b
         self.assertEqual(self.state(), "b.bmp")
 
+    def test_failed_refresh_does_not_skip_a_picture(self):
+        for n in "abc":
+            self.add_picture(n + ".bmp", pattern(ord(n)))
+        board.panel.connected = False          # this wake-up's refresh fails
+        self.wake()
+        board.panel.connected = True
+        self.wake()
+        self.assertEqual(board.panel.shown[-1], panel_image(pattern(ord("a"))))
+        self.assertEqual(self.state(), "a.bmp")
+
+    def test_many_unusable_files_do_not_hide_photos(self):
+        folder = os.path.join(board.card_dir, "images")
+        for i in range(25):
+            write_bmp(os.path.join(folder, "a%02d.bmp" % i), lambda x, y: 1, bpp=8)
+        self.add_picture("z.bmp", pattern(30))
+        self.wake()
+        self.assertEqual(board.panel.shown[-1], panel_image(pattern(30)))
+        # Even more in a row: a wake-up gives up, but the next one carries on after them.
+        for i in range(25, 70):
+            write_bmp(os.path.join(folder, "a%02d.bmp" % i), lambda x, y: 1, bpp=8)
+        os.remove(os.path.join(board.card_dir, "gallery-state.txt"))
+        self.wake()
+        self.assertIn("no-pictures", gallery._screen())
+        self.wake()
+        self.assertEqual(board.panel.shown[-1], panel_image(pattern(30)))
+
     def test_pictures_in_card_root(self):
         os.rmdir(os.path.join(board.card_dir, "images"))
         write_bmp(os.path.join(board.card_dir, "x.bmp"), pattern(15))
@@ -639,12 +665,54 @@ class TestDrawing(Base):
         self.assertEqual(gallery._screen(), "test-pattern")
 
 
+class CardSPI:
+    """A card that answers every command and gives `response` after each data block."""
+
+    def __init__(self, response):
+        self.response = response
+        self.tokens = []
+
+    def write(self, data):
+        pass
+
+    def readinto(self, buf, write=0xFF):
+        buf[0] = 0x00                          # R1: no error
+
+    def read(self, n, token=0xFF):
+        if token != 0xFF:
+            self.tokens.append(token)          # start-block or stop-transmission token
+            return b"\xff"
+        return bytes([self.response])
+
+
 class TestSDCardDriver(unittest.TestCase):
-    def test_write_wait_gives_up(self):
+    def real_driver(self):
         spec = importlib.util.spec_from_file_location("sdcard_real", os.path.join(FIRMWARE, "sdcard.py"))
         real = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(real)
         real.time = utime
+        return real
+
+    def card(self, response):
+        real = self.real_driver()
+        card = real.SDCard.__new__(real.SDCard)
+        card.spi, card.cs = CardSPI(response), Pin(5, Pin.OUT, value=1)
+        card.cdv, card.cmdbuf, card.tokenbuf = 1, bytearray(6), bytearray(1)
+        return card
+
+    def test_rejected_writes_raise(self):
+        board.reset()
+        for blocks in (1, 2):
+            card = self.card(0x0B)             # data response "rejected, CRC error"
+            with self.assertRaises(OSError):
+                card.writeblocks(0, bytearray(512 * blocks))
+        self.assertEqual(card.spi.tokens[-1], 0xFD)  # multi-block write still stopped
+        card = self.card(0xE5)                 # data response "accepted"
+        card.writeblocks(0, bytearray(1024))
+        self.assertEqual(card.spi.tokens, [0xFC, 0xFC, 0xFD])
+
+    def test_write_wait_gives_up(self):
+        real = self.real_driver()
         board.reset()
 
         class StuckSPI:

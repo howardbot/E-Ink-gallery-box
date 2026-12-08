@@ -95,7 +95,7 @@ MicroPython firmware is in [`firmware/`](firmware/). It has not run on a real bo
 | `main.py` | runs at every power-up and starts `gallery.main()`; if that fails it still drives DONE high |
 | `gallery.py` | what the frame does: pictures, messages, battery, USB |
 | `epd2in9.py` | small driver for the Waveshare 2.9" V2 panel (SSD1680), written from the datasheet |
-| `sdcard.py` | micropython-lib's SD card driver (MIT licence), with a 1 s limit added to its write waits |
+| `sdcard.py` | micropython-lib's SD card driver (MIT licence), with two fixes: a 1 s limit on its write waits, and an error instead of a silent success when the card rejects a write |
 | `config.py` | settings |
 | `tools/convert.py` | photo converter, runs on your computer |
 | `tests/test_firmware.py` | runs the firmware on your computer with simulated hardware; don't copy it to the Pico |
@@ -121,7 +121,7 @@ Or in Thonny: open each of the five files and use *File → Save as… → Raspb
 - Format it **FAT32**. Cards up to 32 GB usually come that way; bigger cards come as exFAT, which MicroPython cannot read.
 - Make a folder `images` at the top of the card and put the converted `.bmp` files in it (without that folder, the frame looks at the top of the card).
 - The frame shows the pictures in name order (A to Z, ignoring case), one per wake-up, and starts again at the beginning after the last one. It writes the name of the picture it showed to `gallery-state.txt` on the card; delete that file to start from the first picture again.
-- Files that are not 128 × 296 1-bit BMPs are skipped. Hidden files, such as the `._` files macOS leaves on cards, are ignored.
+- Files that are not 128 × 296 1-bit BMPs are skipped, up to 60 per wake-up. After a longer run of them the frame shows *No images* once and carries on after them at the next wake-up. Hidden files, such as the `._` files macOS leaves on cards, are ignored.
 
 ### 4. Convert photos
 ```bash
@@ -145,7 +145,7 @@ The converter turns each photo upright (EXIF), crops the middle to the frame's p
 The files are ordinary Windows BMPs: 128 × 296 pixels, 1 bit per pixel, uncompressed, two-colour palette (0 = black, 1 = white), 4798 bytes each. Any image viewer shows exactly what the frame will show. The firmware also accepts top-down BMPs and the opposite palette order.
 
 ### 5. What the frame does
-- **On battery** (timer or NEXT): it mounts the card, reads the next picture, writes `gallery-state.txt`, unmounts the card, refreshes the panel (with a black border), puts the panel into deep sleep and drives GP15 (DONE) high. Most of the 3-4 s awake time (an estimate) is the panel's own refresh.
+- **On battery** (timer or NEXT): it mounts the card, reads the next picture, refreshes the panel (with a black border) and puts the panel into deep sleep. Then it writes the picture's name to `gallery-state.txt`, unmounts the card and drives GP15 (DONE) high. The name is only saved after a good refresh, so a failed refresh doesn't skip a picture. Most of the 3-4 s awake time (an estimate) is the panel's own refresh.
 - **Battery low** (below 3.45 V): it shows *Please charge* instead and leaves the card alone. Later wake-ups don't redraw that screen, to save the last of the charge, until the battery is above 3.60 V again. A reading below 2.5 V is treated as "no reading" and ignored.
 - **No card, unreadable card (not FAT32), no pictures**: a message on the panel. The same message is not redrawn at every wake-up; the Pico remembers what is on screen in `gallery-screen.txt` on its own flash.
 - **On USB** (GP24, or WL_GPIO2 on the W boards): the Pico stays on and the picture changes every `USB_INTERVAL_MIN` minutes. Ctrl-C stops the slideshow and gives you the REPL. mpremote's `cp` and `exec` interrupt it by themselves; in Thonny, or after `mpremote repl`, press Ctrl-C (or Thonny's Stop button). After swapping the card, a picture from the new card appears about a second later. Unplugging USB ends with DONE, like a battery wake-up.
@@ -181,7 +181,7 @@ On battery, R1 sets the interval (see *How it works*). On USB the timer chip doe
   ```
 
 ### What has been tested
-- `python3 firmware/tests/test_firmware.py` runs the firmware under CPython with fake `machine`, `framebuf`, SD card and panel modules (31 tests). The tests cover picture order and wrap-around, BMP variants, the SSD1680 command sequence and black border, `FLIP_180`, the low-battery hysteresis, the card and image messages, USB mode (timer, Ctrl-C, card swap, unplugging), and DONE always being last. The converter tests need Pillow.
+- `python3 firmware/tests/test_firmware.py` runs the firmware under CPython with fake `machine`, `framebuf`, SD card and panel modules (34 tests). The tests cover picture order and wrap-around, BMP variants, the SSD1680 command sequence and black border, `FLIP_180`, and the low-battery hysteresis. They also cover the card and image messages, a failed refresh, long runs of unusable files, cards rejecting writes, USB mode (timer, Ctrl-C, card swap, unplugging), and DONE always being last. The converter tests need Pillow.
 - The converter has been run on generated test images.
 - Not tested: anything on real hardware. That includes which way up the panel is (`FLIP_180`), the black border value (`0x3C` = `0x04`, taken from the SSD1680 datasheet), real timings and current draw, and MicroPython's own modules on a Pico.
 
