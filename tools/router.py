@@ -425,7 +425,7 @@ def stitch_field(step=4.0):
 ORDER = ["VSYS", "VBUS", "3V3", "AGND", "VBAT_SENSE", "SD_DET",
          "SD_MOSI", "SD_SCK", "SD_CS", "SD_MISO", "SD_DAT1", "SD_DAT2",
          "EPD_PWR", "EPD_BUSY", "EPD_RST", "EPD_DIN", "EPD_CLK", "EPD_CS", "EPD_DC",
-         "PICO_DONE", "TPL_DONE", "TPL_DELAY", "TPL_DRV", "VBAT", "BAT_RAW", "Q1_GATE", "Q4_GATE", "VBAT_SW",
+         "PICO_DONE", "TPL_DONE", "Q6_GATE", "TPL_DELAY", "TPL_DRV", "VBAT", "BAT_RAW", "Q1_GATE", "Q4_GATE", "VBAT_SW",
          "PROG", "CHG_STAT", "CHG_LED"]
 
 
@@ -478,6 +478,8 @@ def main():
           (time.time() - t0, len(all_tracks), len(all_vias), len(gv), len(sv), failed))
     for l in log:
         print("  log:", l)
+    if failed:
+        sys.exit("routing failed for: " + ", ".join(failed))
 
 
 if __name__ == "__main__":
