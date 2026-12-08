@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="84.00mm" height="124.00mm" viewBox="0.000 0.000 84.000 124.000">
+<path d="M 80.000 2.000 L 80.518 2.068 L 81.000 2.268 L 81.414 2.586 L 81.732 3.000 L 81.932 3.482 L 82.000 4.000 L 82.000 120.000 L 81.932 120.518 L 81.732 121.000 L 81.414 121.414 L 81.000 121.732 L 80.518 121.932 L 80.000 122.000 L 4.000 122.000 L 3.482 121.932 L 3.000 121.732 L 2.586 121.414 L 2.268 121.000 L 2.068 120.518 L 2.000 120.000 L 2.000 4.000 L 2.068 3.482 L 2.268 3.000 L 2.586 2.586 L 3.000 2.268 L 3.482 2.068 L 4.000 2.000 Z" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<path d="M 45.900 30.000 L 45.841 30.677 L 45.665 31.334 L 45.377 31.950 L 44.988 32.507 L 44.507 32.988 L 43.950 33.377 L 43.334 33.665 L 42.677 33.841 L 42.000 33.900 L 41.323 33.841 L 40.666 33.665 L 40.050 33.377 L 39.493 32.988 L 39.012 32.507 L 38.623 31.950 L 38.335 31.334 L 38.159 30.677 L 38.100 30.000 L 38.159 29.323 L 38.335 28.666 L 38.623 28.050 L 39.012 27.493 L 39.493 27.012 L 40.050 26.623 L 40.666 26.335 L 41.323 26.159 L 42.000 26.100 L 42.677 26.159 L 43.334 26.335 L 43.950 26.623 L 44.507 27.012 L 44.988 27.493 L 45.377 28.050 L 45.665 28.666 L 45.841 29.323 Z" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<path d="M 40.100 22.500 L 43.900 22.500 L 43.900 30.000 L 40.100 30.000 Z" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="6.500" cy="6.500" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="77.500" cy="6.500" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="6.500" cy="117.500" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="77.500" cy="117.500" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="16.500" cy="16.500" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="67.500" cy="16.500" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="16.200" cy="85.300" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="68.500" cy="57.000" r="1.450" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="61.400" cy="47.400" r="1.600" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="58.500" cy="95.400" r="2.500" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<text x="42.00" y="11.00" font-family="Helvetica, Arial, sans-serif" font-size="3.20" text-anchor="middle" fill="none" stroke="#0000ff" stroke-width="0.1">E-INK GALLERY BOX</text>
+<text x="58.40" y="48.30" font-family="Helvetica, Arial, sans-serif" font-size="2.00" text-anchor="end" fill="none" stroke="#0000ff" stroke-width="0.1">CHG</text>
+<text x="54.90" y="96.30" font-family="Helvetica, Arial, sans-serif" font-size="2.00" text-anchor="end" fill="none" stroke="#0000ff" stroke-width="0.1">BOOT</text>
+<text x="79.00" y="99.90" font-family="Helvetica, Arial, sans-serif" font-size="2.20" text-anchor="end" fill="none" stroke="#0000ff" stroke-width="0.1">USB ></text>
+<text x="42.00" y="116.00" font-family="Helvetica, Arial, sans-serif" font-size="2.00" text-anchor="middle" fill="none" stroke="#0000ff" stroke-width="0.1">open: 4 corner screws</text>
+<text x="42.00" y="37.50" font-family="Helvetica, Arial, sans-serif" font-size="2.00" text-anchor="middle" fill="none" stroke="#0000ff" stroke-width="0.1">wall hook</text>
+</svg>

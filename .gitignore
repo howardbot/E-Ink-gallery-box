@@ -1,0 +1,10 @@
+# generated intermediates (tools/build_pcb.sh recreates them)
+build/
+# KiCad local state and backups
+*.kicad_prl
+*-backups/
+fp-info-cache
+*.lck
+# Python / macOS
+__pycache__/
+.DS_Store
