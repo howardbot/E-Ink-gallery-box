@@ -37,7 +37,7 @@ This repo now contains a complete, checked design for both halves of the concept
 
 When USB is plugged in, the Pico runs from USB (for programming / copying photos) and the battery charges.
 
-Change the wake interval by changing R1: 124 kΩ ≈ 59 min, 169 kΩ ≈ 2 h (maximum), 93.1 kΩ ≈ 30 min. For longer intervals, let the firmware skip wake-ups.
+Change the wake interval by changing R1: 124 kΩ ≈ 59 min, 169 kΩ ≈ 2 h (maximum), 93.1 kΩ ≈ 30 min. The firmware does not skip wake-ups to make the gap longer (see *Known limitations* under *Firmware*).
 
 ### Pin map (for your firmware)
 
@@ -86,6 +86,112 @@ Stack order, front to back: `F1` (front, use your nicest wood) · `F2` · `MAT` 
 
 The USB port is reachable through the opening in the left side (seen from the front). The back panel has a hole to watch the charge LED, a hole to press the Pico's BOOTSEL button with a toothpick (hold it while plugging in USB to flash firmware), and a keyhole for wall hanging.
 
+## Firmware
+
+MicroPython firmware is in [`firmware/`](firmware/). It has not run on a real board yet; see *What has been tested* at the end of this section.
+
+| File | What |
+|---|---|
+| `main.py` | runs at every power-up and starts `gallery.main()`; if that fails it still drives DONE high |
+| `gallery.py` | what the frame does: pictures, messages, battery, USB |
+| `epd2in9.py` | small driver for the Waveshare 2.9" V2 panel (SSD1680), written from the datasheet |
+| `sdcard.py` | micropython-lib's SD card driver (MIT licence), with a 1 s limit added to its write waits |
+| `config.py` | settings |
+| `tools/convert.py` | photo converter, runs on your computer |
+| `tests/test_firmware.py` | runs the firmware on your computer with simulated hardware; don't copy it to the Pico |
+
+### 1. Flash MicroPython
+1. Download the UF2 file for your board from [micropython.org/download](https://micropython.org/download/): **RPI_PICO** (Pico), **RPI_PICO_W** (Pico W), **RPI_PICO2** (Pico 2) or **RPI_PICO2_W** (Pico 2 W). Take a recent release (1.23 or newer). For the Pico 2, take the normal build, not the RISC-V one.
+2. Hold BOOTSEL (through the hole in the back panel) while plugging in USB. A drive called `RPI-RP2` (Pico, Pico W) or `RP2350` (Pico 2, Pico 2 W) appears.
+3. Copy the `.uf2` file onto it. The Pico restarts into MicroPython.
+
+### 2. Copy the firmware
+With [mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html) (`pip install mpremote`), from the `firmware` folder:
+
+```bash
+mpremote cp main.py gallery.py epd2in9.py sdcard.py config.py :
+```
+```bash
+mpremote reset
+```
+
+Or in Thonny: open each of the five files and use *File → Save as… → Raspberry Pi Pico* with the same name.
+
+### 3. Prepare the microSD card
+- Format it **FAT32**. Cards up to 32 GB usually come that way; bigger cards come as exFAT, which MicroPython cannot read.
+- Make a folder `images` at the top of the card and put the converted `.bmp` files in it (without that folder, the frame looks at the top of the card).
+- The frame shows the pictures in name order (A to Z, ignoring case), one per wake-up, and starts again at the beginning after the last one. It writes the name of the picture it showed to `gallery-state.txt` on the card; delete that file to start from the first picture again.
+- Files that are not 128 × 296 1-bit BMPs are skipped. Hidden files, such as the `._` files macOS leaves on cards, are ignored.
+
+### 4. Convert photos
+```bash
+pip install Pillow
+```
+```bash
+python3 firmware/tools/convert.py ~/Pictures/frame/*.jpg -o /Volumes/CARD/images
+```
+
+The converter turns each photo upright (EXIF), crops the middle to the frame's portrait shape, scales it to 128 × 296, stretches the contrast, sharpens it a little and dithers it to black and white (Floyd–Steinberg). Folders work as inputs too; HEIC photos need `pip install pillow-heif` as well.
+
+| Option | Effect |
+|---|---|
+| `--fit contain` | the whole photo with bars, instead of cropping (`--background white` for white bars) |
+| `--focus 0.5,0.3` | which part to keep when cropping, X,Y from 0 to 1 (default: the centre) |
+| `--dither atkinson` | other dithering: `atkinson` (more contrast, less noise) or `threshold` (none) |
+| `--brightness`, `--contrast`, `--gamma`, `--sharpen` | tone tweaks; 1 = unchanged, gamma above 1 darkens the mid-tones, `--sharpen 0` turns sharpening off |
+| `--no-autocontrast` | keep the photo's own black and white points |
+| `--number` | names the files `001-…`, `002-…` so the frame keeps the command-line order |
+
+The files are ordinary Windows BMPs: 128 × 296 pixels, 1 bit per pixel, uncompressed, two-colour palette (0 = black, 1 = white), 4798 bytes each. Any image viewer shows exactly what the frame will show. The firmware also accepts top-down BMPs and the opposite palette order.
+
+### 5. What the frame does
+- **On battery** (timer or NEXT): it mounts the card, reads the next picture, writes `gallery-state.txt`, unmounts the card, refreshes the panel (with a black border), puts the panel into deep sleep and drives GP15 (DONE) high. Most of the 3-4 s awake time (an estimate) is the panel's own refresh.
+- **Battery low** (below 3.45 V): it shows *Please charge* instead and leaves the card alone. Later wake-ups don't redraw that screen, to save the last of the charge, until the battery is above 3.60 V again. A reading below 2.5 V is treated as "no reading" and ignored.
+- **No card, unreadable card (not FAT32), no pictures**: a message on the panel. The same message is not redrawn at every wake-up; the Pico remembers what is on screen in `gallery-screen.txt` on its own flash.
+- **On USB** (GP24, or WL_GPIO2 on the W boards): the Pico stays on and the picture changes every `USB_INTERVAL_MIN` minutes. Ctrl-C stops the slideshow and gives you the REPL. mpremote's `cp` and `exec` interrupt it by themselves; in Thonny, or after `mpremote repl`, press Ctrl-C (or Thonny's Stop button). After swapping the card, a picture from the new card appears about a second later. Unplugging USB ends with DONE, like a battery wake-up.
+- **Errors**: the error is shown on the panel and DONE still goes high. If the firmware hangs anyway, the TPL5110 should switch the power off at the end of its interval, since it never received DONE.
+
+### 6. Settings (`config.py`)
+| Setting | Default | |
+|---|---|---|
+| `FLIP_180` | `False` | `True` turns every picture and message by 180°, for a panel mounted upside down |
+| `USB_INTERVAL_MIN` | `60` | minutes between pictures while on USB |
+| `LOW_BATTERY_V` | `3.45` | below this, show *Please charge* |
+| `BLACK_BORDER` | `True` | border around the picture area: black, or white with `False` |
+
+Copy `config.py` to the Pico again after changing it.
+
+### Changing the picture cycle while on USB
+On battery, R1 sets the interval (see *How it works*). On USB the timer chip doesn't restart the Pico, so the firmware times the pictures itself:
+- To change it for good, set `USB_INTERVAL_MIN` in `config.py` (for example `15`; fractions such as `0.5` work, the minimum is 10 s), copy the file over and run `mpremote reset`.
+- To try a cycle without changing files, stop the slideshow in the REPL (Thonny's shell, or `mpremote repl` and Ctrl-C) and type:
+  ```python
+  import gallery
+  gallery.USB_INTERVAL_MIN = 5
+  gallery.main()
+  ```
+- `gallery.show_next()` shows the next picture straight away.
+
+### Useful at the REPL
+- `gallery.test_pattern()`: a frame along the panel edges, corner marks and an arrow to the top, for step 6 of *Assemble*. If the arrow does not point to the top, change `FLIP_180`.
+- `gallery.status()`: board, USB, battery voltage, card-detect level, number of pictures, last picture shown.
+- `gallery.mount_sd()` and `gallery.unmount_sd()`: mount the card at `/sd`, for example to copy pictures over USB instead of with a card reader. Run this in the folder with the converted files; the `images` folder must already exist on the card:
+  ```bash
+  mpremote exec "import gallery; gallery.mount_sd()" cp *.bmp :/sd/images/ + exec "import gallery; gallery.unmount_sd()" reset
+  ```
+
+### What has been tested
+- `python3 firmware/tests/test_firmware.py` runs the firmware under CPython with fake `machine`, `framebuf`, SD card and panel modules (31 tests). The tests cover picture order and wrap-around, BMP variants, the SSD1680 command sequence and black border, `FLIP_180`, the low-battery hysteresis, the card and image messages, USB mode (timer, Ctrl-C, card swap, unplugging), and DONE always being last. The converter tests need Pillow.
+- The converter has been run on generated test images.
+- Not tested: anything on real hardware. That includes which way up the panel is (`FLIP_180`), the black border value (`0x3C` = `0x04`, taken from the SSD1680 datasheet), real timings and current draw, and MicroPython's own modules on a Pico.
+
+### Known limitations
+- The NEXT button only reaches the TPL5110, so on USB it doesn't change the picture. Use `gallery.show_next()` or wait for the timer.
+- Black and white only. The panel can show four greys with a custom waveform table, which is not included.
+- The firmware cannot skip wake-ups to make the interval longer. The Pico can't tell a timer wake-up from a NEXT press, so skipping wake-ups would also skip button presses.
+- The card-detect switch (GP22) has unknown polarity, so the firmware never relies on its level. It always tries the card, and only uses a *change* on GP22 while on USB.
+- On the Pico W and Pico 2 W, reading VBUS starts the radio chip, which probably adds a fraction of a second to each wake-up.
+
 ## Check before you cut / known caveats
 - **Measure your display module.** The pocket assumes the 38.0 × 89.5 mm board Waveshare lists, with ±2 mm of up/down play so you can centre the picture by eye. Change `MOD_W` / `MOD_H` in `tools/gen_enclosure.py` if yours differs.
 - **Battery polarity:** JST-PH LiPos are sold with both polarities; match red to **+**. Q1 protects against a reversed cell only while USB is unplugged.
@@ -100,6 +206,7 @@ The USB port is reachable through the opening in the left side (seen from the fr
 | `pcb/` | KiCad 10 project (schematic + board) - open `eink-gallery-box.kicad_pro` |
 | `pcb/fab/` | Gerbers + drill (zip), BOMs, pick-and-place, 3D STEP, schematic PDF, ERC/DRC reports |
 | `enclosure/` | laser-cut SVG/DXF files, 1:1 printable template, drawings |
+| `firmware/` | MicroPython firmware for the Pico, the photo converter and its tests |
 | `docs/overview/` | design overview page with an interactive 3D exploded view (serve the folder with any static web server) |
 | `tools/` | the generators that produced all of the above |
 
