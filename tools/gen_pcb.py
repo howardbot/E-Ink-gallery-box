@@ -41,16 +41,19 @@ PLACE = {
     # wake timer + load switch (top-left)
     "U2": (17.0, 7.0, 180), "R1": (21.5, 4.3, 0), "C3": (21.5, 9.4, 0),
     "R2": (12.2, 4.2, 90), "R3": (12.2, 8.6, 90), "Q2": (12.6, 13.6, 0),
-    "R18": (8.9, 9.6, 90),     # DONE series resistor, next to the timer
+    # DONE level shifter (GP15 -> Q5 -> Q6 -> DONE at battery voltage), left of the timer
+    "Q6": (8.8, 8.4, 0), "R19": (5.4, 8.4, 270), "Q5": (8.6, 12.4, 0), "R20": (5.4, 12.4, 270),
     # charger + battery input (right column, beside the battery bay)
     "J4": (48.0, 23.0, 270), "Q1": (52.6, 22.6, 180), "U3": (52.0, 29.2, 0),
     "C2": (47.6, 29.6, 90), "C1": (56.6, 29.6, 90), "R4": (55.4, 26.4, 0),
     "R5": (49.4, 34.4, 180), "D2": (45.6, 34.4, 0),
     # reversed-battery detector that switches Q1 off (above the battery connector)
     "Q3": (47.4, 16.6, 0), "R17": (51.4, 16.6, 0), "Q4": (55.2, 16.6, 0), "R16": (56.8, 21.4, 270),
-    # OR-ing diode, VSYS bulk cap, battery sense divider
-    "D1": (42.4, 38.2, 0), "C4": (38.6, 41.2, 90), "R6": (46.2, 41.4, 0),
-    "R7": (49.8, 41.4, 0), "C5": (49.8, 44.2, 0),
+    # OR-ing diode, VSYS bulk cap, battery sense divider. The divider sits left of the
+    # microSD card's way out (x 44.4-55.4, y 38.6-53.6), which is kept free of parts:
+    # a card leaving the socket clears only about 0.8 mm above the board.
+    "D1": (41.9, 38.2, 0), "C4": (38.6, 41.2, 90), "R6": (42.6, 41.6, 180),
+    "R7": (42.6, 44.2, 0), "C5": (42.6, 46.8, 0),
     # microSD: card slides in from the top of the socket (rotated 180)
     "J1": (49.5, 62.5, 180),
     "R8": (38.2, 47.0, 90), "R9": (38.2, 50.6, 90), "R10": (38.2, 54.2, 90),
@@ -70,7 +73,10 @@ PLACE = {
 REF_POS = {
     "R8": (40.3, 47.0, 90), "R9": (40.3, 50.6, 90), "R10": (40.3, 54.2, 90), "R11": (40.3, 57.8, 90),
     "R12": (40.3, 61.4, 90), "C6": (40.3, 65.0, 90), "C7": (40.3, 68.6, 90),
-    "C5": (49.8, 45.9, 0), "U1": (4.4, 86.0, 90), "R16": (55.3, 21.4, 90),
+    "R6": (45.3, 41.6, 0), "R7": (45.3, 44.2, 0), "C5": (45.3, 46.8, 0),
+    "U1": (4.4, 86.0, 90), "R16": (55.3, 21.4, 90),
+    "R19": (3.6, 8.4, 90), "R20": (3.6, 12.4, 90), "Q5": (8.6, 14.75, 0), "R3": (13.85, 8.6, 90),
+    "TP1": (10.6, 17.2, 0),
 }
 # THT ground pads that get a solid (not thermal) pour connection
 SOLID_GND_PADS = {"J2": {"2"}, "J4": {"2"}}

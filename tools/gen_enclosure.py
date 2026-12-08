@@ -44,7 +44,7 @@ MOD_SLACK = 2.0            # up/down play so you can align the picture by eye
 AA_SHIFT = 3.05            # picture centre sits this far above the module centre (cable end down)
 PCB_CLEAR = 2.0            # gap between carrier board and the walls
 STANDOFF = 8.0             # M2.5 standoffs between back panel and carrier board
-KERF = 0.0                 # set to your laser's kerf (mm) to tighten fitted cuts
+KERF = 0.0                 # your laser's kerf (mm): the mat window, display pocket and button slot then come out at their nominal size
 
 # BOOTSEL button on the Pico, relative to the Pico centre in board coordinates
 # (USB pointing +x).  Estimated from KiCad's Pico 3D model; the hole is generous.
@@ -131,6 +131,8 @@ def corner_holes(part, d):
         part.circles.append((x, y, d / 2))
 
 
+# An opening grows by the kerf when it is cut, so fitted openings are drawn half a kerf
+# smaller on every side (the cut runs along the line, removing KERF/2 on each side of it).
 k2 = KERF / 2
 parts = []
 
@@ -158,7 +160,7 @@ parts.append(p)
 mod_cy = cy + AA_SHIFT
 p = Part("DISP", "Display pocket")
 pw, ph = MOD_W + 2 * MOD_CLEAR, MOD_H + 2 * MOD_SLACK
-p.cuts.append(rrect(cx - pw / 2 - k2, mod_cy - ph / 2 - k2, cx + pw / 2 + k2, mod_cy + ph / 2 + k2, 0.6))
+p.cuts.append(rrect(cx - pw / 2 + k2, mod_cy - ph / 2 + k2, cx + pw / 2 - k2, mod_cy + ph / 2 - k2, 0.6))
 corner_holes(p, 2.0)
 p.engrave.append((OW / 2, 5.5, 2.4, "DISP  back face  TOP", "middle"))
 p.engrave.append((OW / 2, OH - 4.0, 2.0, "display cable end down", "middle"))
@@ -175,7 +177,7 @@ for i in range(1, 7):
     if z1 > USB_Z - 5.0 and z0 < USB_Z + 5.0:            # USB plug opening in the left wall
         p.notch.append(rect(-1, usb_y - 6.5, RAIL + 0.5, usb_y + 6.5))
     if z0 <= SW_Z <= z1:                                  # slot for the sliding button
-        p.notch.append(rect(sw_front_x - 3.25 - k2, -1, sw_front_x + 3.25 + k2, RAIL + 0.5))
+        p.notch.append(rect(sw_front_x - 3.25 + k2, -1, sw_front_x + 3.25 - k2, RAIL + 0.5))
         p.has_button = True
     p.engrave.append((OW / 2, OH - 3.6, 2.4, "%s  TOP" % name, "middle"))
     parts.append(p)
