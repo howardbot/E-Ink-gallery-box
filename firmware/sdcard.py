@@ -8,8 +8,9 @@
 #   spinning forever when a card stops answering (a hang would keep the
 #   battery switched on);
 # - a data block the card rejects raises OSError(EIO) instead of returning as
-#   if it had been written, and a multi-block write is still ended with the
-#   stop token.
+#   if it had been written; in a multiple-block write the transfer is then
+#   stopped with CMD12, as SD spec section 7.3.3.1 asks;
+# - a single-block write keeps the card selected from CMD24 through the data.
 #
 # The MIT License (MIT)
 #
@@ -265,9 +266,12 @@ class SDCard:
 
         # check the response
         if (self.spi.read(1, 0xFF)[0] & 0x1F) != 0x05:
-            self.cs(1)
-            self.spi.write(b"\xff")
-            raise OSError(5)  # EIO. Gallery Box: was a silent return, as if written
+            # Gallery Box: raise instead of returning as if written; in a
+            # multiple-block write the card stays selected for the CMD12 that follows.
+            if release:
+                self.cs(1)
+                self.spi.write(b"\xff")
+            raise OSError(5)  # EIO
 
         # wait for write to finish
         self._wait_write()  # Gallery Box: was an unbounded loop
@@ -337,8 +341,11 @@ class SDCard:
         nblocks, err = divmod(len(buf), 512)
         assert nblocks and not err, "Buffer length is invalid"
         if nblocks == 1:
-            # CMD24: set write address for single block
-            if self.cmd(24, block_num * self.cdv) != 0:
+            # CMD24: set write address for single block. Gallery Box: keep the
+            # card selected from the command through the data (was released between).
+            if self.cmd(24, block_num * self.cdv, release=False) != 0:
+                # release the card
+                self.cs(1)
                 raise OSError(5)  # EIO
 
             # send the data
@@ -357,9 +364,23 @@ class SDCard:
                     self.write(_TOKEN_CMD25, mv[offset : offset + 512], False)
                     offset += 512
                     nblocks -= 1
-            finally:
-                # Gallery Box: end the transfer even when a block was rejected
-                self.write_token(_TOKEN_STOP_TRAN)
+            except OSError:
+                # Gallery Box: SD spec 7.3.3.1 - after an error in a multiple-block
+                # write the host stops the transfer with CMD12, not the stop token.
+                self._stop_transmission()
+                raise
+            self.write_token(_TOKEN_STOP_TRAN)
+
+    def _stop_transmission(self):
+        # Gallery Box: CMD12 (R1b response, then busy), then release the card.
+        try:
+            self.cmd(12, 0, release=False)
+            self._wait_write()
+        except OSError:
+            pass  # the caller raises the original error
+        finally:
+            self.cs(1)
+            self.spi.write(b"\xff")
 
     def ioctl(self, op, arg):
         if op == 4:  # get number of blocks

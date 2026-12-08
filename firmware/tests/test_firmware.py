@@ -553,6 +553,14 @@ class TestBattery(Base):
         self.wake()
         self.assertEqual(board.panel.shown[-1], panel_image(pattern(30)))
 
+    def test_state_write_failure_is_visible(self):
+        self.add_picture("a.bmp", pattern(40))
+        self.add_picture("b.bmp", pattern(41))
+        os.mkdir(os.path.join(board.card_dir, "gallery-state.txt"))  # writing it fails
+        self.wake()
+        self.assertEqual(board.panel.shown[-2], panel_image(pattern(40)))  # the photo...
+        self.assertIn("card-error", gallery._screen())                     # ...then the error
+
     def test_pictures_in_card_root(self):
         os.rmdir(os.path.join(board.card_dir, "images"))
         write_bmp(os.path.join(board.card_dir, "x.bmp"), pattern(15))
@@ -666,14 +674,19 @@ class TestDrawing(Base):
 
 
 class CardSPI:
-    """A card that answers every command and gives `response` after each data block."""
+    """A card that answers every command and gives `response` after each data block.
+    Commands and tokens also go into board.log, next to the CS pin changes."""
 
     def __init__(self, response):
         self.response = response
         self.tokens = []
+        self.commands = []
 
     def write(self, data):
-        pass
+        data = bytes(data)
+        if len(data) == 6 and data[0] & 0xC0 == 0x40:  # a command frame
+            self.commands.append(data[0] & 0x3F)
+            board.log.append(("sdcmd", data[0] & 0x3F))
 
     def readinto(self, buf, write=0xFF):
         buf[0] = 0x00                          # R1: no error
@@ -681,6 +694,7 @@ class CardSPI:
     def read(self, n, token=0xFF):
         if token != 0xFF:
             self.tokens.append(token)          # start-block or stop-transmission token
+            board.log.append(("sdtoken", token))
             return b"\xff"
         return bytes([self.response])
 
@@ -702,14 +716,28 @@ class TestSDCardDriver(unittest.TestCase):
 
     def test_rejected_writes_raise(self):
         board.reset()
-        for blocks in (1, 2):
-            card = self.card(0x0B)             # data response "rejected, CRC error"
-            with self.assertRaises(OSError):
-                card.writeblocks(0, bytearray(512 * blocks))
-        self.assertEqual(card.spi.tokens[-1], 0xFD)  # multi-block write still stopped
+        card = self.card(0x0B)                 # data response "rejected, CRC error"
+        with self.assertRaises(OSError):
+            card.writeblocks(0, bytearray(512))
+        card = self.card(0x0B)
+        with self.assertRaises(OSError):
+            card.writeblocks(0, bytearray(1024))
+        # SD spec 7.3.3.1: after an error in a multiple-block write the host sends
+        # CMD12, not the stop-transmission token.
+        self.assertEqual(card.spi.commands, [25, 12])
+        self.assertNotIn(0xFD, card.spi.tokens)
         card = self.card(0xE5)                 # data response "accepted"
         card.writeblocks(0, bytearray(1024))
         self.assertEqual(card.spi.tokens, [0xFC, 0xFC, 0xFD])
+        self.assertEqual(card.spi.commands, [25])
+
+    def test_single_block_write_keeps_the_card_selected(self):
+        board.reset()
+        card = self.card(0xE5)
+        card.writeblocks(7, bytearray(512))
+        start = board.log.index(("sdcmd", 24))
+        data = board.log.index(("sdtoken", 0xFE), start)
+        self.assertNotIn(("pin", 5, 1), board.log[start:data])  # CS stays low from CMD24 to the data
 
     def test_write_wait_gives_up(self):
         real = self.real_driver()
@@ -789,6 +817,33 @@ class TestConverter(unittest.TestCase):
         im = Image.open(os.path.join(out, "wide.bmp")).convert("L")
         self.assertEqual(im.getpixel((64, 5)), 0)       # black bar above
         self.assertEqual(im.getpixel((64, 148)), 255)   # white photo in the middle
+
+    def test_never_overwrites_other_files(self):
+        from PIL import Image
+        out = os.path.join(self.tmp, "out")
+        os.makedirs(out)
+        original = os.path.join(out, "photo.bmp")
+        Image.new("RGB", (64, 48), (200, 30, 30)).save(original)  # a colour photo, not frame output
+        before = open(original, "rb").read()
+        src = os.path.join(self.tmp, "photo.jpg")
+        Image.new("RGB", (400, 300), (90, 90, 90)).save(src)
+        self.run_convert(src, "-o", out)
+        self.assertEqual(open(original, "rb").read(), before)
+        self.assertTrue(os.path.exists(os.path.join(out, "photo-2.bmp")))
+        first = open(os.path.join(out, "photo-2.bmp"), "rb").read()
+        self.run_convert(original, "-o", out)                   # an input in the output folder
+        self.assertEqual(open(original, "rb").read(), before)
+        self.assertEqual(open(os.path.join(out, "photo-2.bmp"), "rb").read(), first)
+        self.assertEqual(sorted(os.listdir(out)), ["photo-2.bmp", "photo-3.bmp", "photo.bmp"])
+
+    def test_rerun_replaces_its_own_output(self):
+        from PIL import Image
+        src = os.path.join(self.tmp, "photo.jpg")
+        Image.new("RGB", (400, 300), (90, 90, 90)).save(src)
+        out = os.path.join(self.tmp, "out")
+        self.run_convert(src, "-o", out)
+        self.run_convert(src, "-o", out)
+        self.assertEqual(os.listdir(out), ["photo.bmp"])
 
     def test_names(self):
         used = set()
