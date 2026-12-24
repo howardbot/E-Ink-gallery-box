@@ -38,6 +38,9 @@ class Panel:
         self.connected = True
         self.used = False
         self.asleep = False
+        self.lost = ()          # commands that never reach the panel
+        self.busy_delay = 0     # ms from the refresh command to BUSY going high
+        self.busy_from = 0
         self.busy_until = 0
         self.ram = bytearray(SIZE)
         self.commands = []      # [command, bytearray(data)]
@@ -48,15 +51,20 @@ class Panel:
         self.used = True
         if dc == 0:
             for c in data:
+                if c in self.lost:
+                    continue
                 self.commands.append([c, bytearray()])
                 board.log.append(("cmd", c))
                 if c == 0x12:
-                    self.busy_until = board.now + 3
+                    self.busy_from, self.busy_until = board.now, board.now + 3
                 elif c == 0x20:
                     assert not self.asleep, "refresh while in deep sleep"
                     self.shown.append(bytes(self.ram))
                     self.border.append(self.last(0x3C))
-                    self.busy_until = board.now + 2000
+                    self.busy_from = board.now + self.busy_delay
+                    self.busy_until = self.busy_from + 2000
+                elif c == 0x10:
+                    assert board.now >= self.busy_until, "deep sleep during a refresh"
         else:
             cmd = self.commands[-1]
             cmd[1] += data
@@ -72,22 +80,38 @@ class Panel:
         return None
 
     def busy(self):
-        return (not self.connected) or self.asleep or board.now < self.busy_until
+        return (not self.connected) or self.asleep or self.busy_from <= board.now < self.busy_until
 
 
 class Board:
     def reset(self):
+        self.irqs = {}             # pin -> interrupt handler
+        self._card_detect = 0
         self.now = 0.0
         self.usb = False
         self.wireless = False
         self.vbat = 3.9
         self.card = "ok"           # ok | absent | broken | not-fat
-        self.card_detect = 0
         self.levels = {}
         self.log = []              # ("pin", id, value) / ("spi", bus) / ("mount"|"umount",)
         self.mounted = False
         self.panel = Panel()
         self.on_sleep = None
+
+    @property
+    def card_detect(self):
+        return self._card_detect
+
+    @card_detect.setter
+    def card_detect(self, level):
+        changed = level != self._card_detect
+        self._card_detect = level
+        if changed:
+            self.interrupt(22)
+
+    def interrupt(self, pid):
+        if self.irqs.get(pid):
+            self.irqs[pid]()
 
     def read_pin(self, pid):
         if pid == 13:
@@ -107,7 +131,7 @@ class Board:
         self.log.append(("pin", pid, value))
         if pid == 12 and old == 0 and value == 1:   # reset released: panel wakes
             self.panel.asleep = False
-            self.panel.busy_until = self.now + 2
+            self.panel.busy_from, self.panel.busy_until = self.now, self.now + 2
         if pid == 15 and old == 0 and value == 1 and not self.usb:
             raise PowerCut()
 
@@ -122,6 +146,7 @@ board.reset()
 # --- fake MicroPython modules ------------------------------------------------
 class Pin:
     IN, OUT, PULL_UP, PULL_DOWN = 0, 1, 1, 2
+    IRQ_FALLING, IRQ_RISING = 4, 8
 
     def __init__(self, pid, mode=-1, pull=-1, value=None):
         if isinstance(pid, str) and not (pid == "WL_GPIO2" and board.wireless):
@@ -141,6 +166,9 @@ class Pin:
         board.write_pin(self.id, v)
 
     __call__ = value
+
+    def irq(self, handler=None, trigger=IRQ_FALLING | IRQ_RISING, hard=False):
+        board.irqs[self.id] = handler and (lambda: handler(self))
 
 
 class SPI:
@@ -562,6 +590,25 @@ class TestBattery(Base):
         self.assertEqual(board.panel.shown[-1], panel_image(pattern(ord("a"))))
         self.assertEqual(self.state(), "a.bmp")
 
+    def test_refresh_that_never_starts_does_not_skip_a_picture(self):
+        for n in "ab":
+            self.add_picture(n + ".bmp", pattern(ord(n)))
+        board.panel.lost = (0x20,)             # the refresh command gets lost: BUSY stays low
+        self.assertLess(self.wake(), 2000)
+        self.assertEqual(board.panel.shown, [])
+        self.assertFalse(os.path.exists(os.path.join(board.card_dir, "gallery-state.txt")))
+        self.assertEqual(gallery._screen(), "")  # no message was shown either
+        board.panel.lost = ()
+        self.wake()
+        self.assertEqual(board.panel.shown, [panel_image(pattern(ord("a")))])
+        self.assertEqual(self.state(), "a.bmp")
+
+    def test_busy_that_rises_late_is_waited_for(self):
+        self.add_picture("a.bmp", pattern(43))
+        board.panel.busy_delay = 20            # Panel checks that no deep sleep comes too early
+        self.assertGreater(self.wake(), 2000)
+        self.assertEqual(self.state(), "a.bmp")
+
     def test_many_unusable_files_do_not_hide_photos(self):
         folder = os.path.join(board.card_dir, "images")
         for i in range(25):
@@ -658,6 +705,56 @@ class TestUSB(Base):
         self.stop_at(5000, swap)
         gallery.main()
         self.assertEqual(len(board.panel.shown), 2)         # boot + after the swap
+
+    def slideshow(self, *events):
+        """Run the slideshow; events are (ms, action), and Ctrl-C ends it at 12 s."""
+        def ctrl_c():
+            raise KeyboardInterrupt()
+        events = list(events) + [(12_000, ctrl_c)]
+
+        def hook():
+            while events and board.now >= events[0][0]:
+                events.pop(0)[1]()
+        board.on_sleep = hook
+        gallery.main()
+
+    def card_out(self):
+        board.card, board.card_detect = "absent", 1
+        if board.mounted:                                   # its files are out of reach now
+            os.remove(gallery.SD_MOUNT)
+            os.symlink(os.path.join(self.tmp, "no card"), gallery.SD_MOUNT)
+
+    def card_in(self):
+        board.card, board.card_detect = "ok", 0
+
+    def test_quick_card_swap_is_noticed(self):
+        self.slideshow((5000, self.card_out), (5600, self.card_in))
+        self.assertEqual(board.panel.shown, [panel_image(pattern(20)), panel_image(pattern(21))])
+        self.assertEqual(self.state(), "p1.bmp")
+
+    def test_card_taken_out_during_a_refresh(self):
+        writes = []
+        write_text = gallery._write_text
+
+        def record(path, text):
+            writes.append(path)
+            write_text(path, text)
+        gallery._write_text = record
+        self.slideshow((1000, self.card_out))
+        # The picture, then "No SD card": no write to the missing card, no "Card error".
+        self.assertEqual(writes, [gallery.SCREEN_FILE])
+        self.assertEqual(len(board.panel.shown), 2)
+        self.assertIn("no-card", gallery._screen())
+
+    def test_card_swapped_during_a_refresh(self):
+        self.slideshow((1000, self.card_out), (1500, self.card_in))
+        self.assertEqual(len(board.panel.shown), 2)         # boot + from the card put in
+        self.assertEqual(gallery._screen(), "")
+        self.assertEqual(self.state(), "p0.bmp")
+
+    def test_card_switch_glitch_is_ignored(self):
+        self.slideshow((5000, lambda: board.interrupt(22)))  # over before the handler ran
+        self.assertEqual(len(board.panel.shown), 1)
 
     def test_unplugging_usb_powers_off(self):
         def unplug():

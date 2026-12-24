@@ -145,11 +145,50 @@ def _set_screen(tag):
 # --------------------------------------------------------------------------
 # microSD card
 # --------------------------------------------------------------------------
+class _CardSwitch:
+    """Counts changes of the socket's card detect switch. Its polarity is unknown, so the
+    level alone says nothing. An interrupt does the counting, so that a card swapped
+    quickly, or while the panel refreshes, is noticed too."""
+
+    def __init__(self):
+        self.moves = 0
+        self.moved_at = 0  # ticks_ms() of the last change
+        self._pin = Pin(SD_DETECT_PIN, Pin.IN, Pin.PULL_UP)
+        time.sleep_ms(1)   # let the pull-up charge the line
+        self._level = self._pin.value()
+        self._pin.irq(self.check, Pin.IRQ_RISING | Pin.IRQ_FALLING)
+
+    def check(self, _pin=None):
+        """Interrupt handler, also called now and then in case an interrupt got lost.
+        A glitch is over by the time this reads the pin, so it doesn't count."""
+        level = self._pin.value()
+        if level != self._level:
+            self._level = level
+            self.moves += 1
+            self.moved_at = time.ticks_ms()
+
+
+_switch = None        # set by usb_loop(); on battery nobody watches the switch
+_moves_at_mount = 0
+
+
+def _card_moved():
+    """True if a card went in or out since mount_sd(). Only known on USB."""
+    if _switch is None:
+        return False
+    _switch.check()
+    return _switch.moves != _moves_at_mount
+
+
 def mount_sd():
     """Mount the microSD card at /sd; raises Problem if there is no usable card."""
+    global _moves_at_mount
     import sdcard
 
     unmount_sd()
+    if _switch is not None:
+        _switch.check()
+        _moves_at_mount = _switch.moves
     spi = SPI(0, baudrate=SD_BAUDRATE, polarity=0, phase=0,
               sck=Pin(SD_SCK), mosi=Pin(SD_MOSI), miso=Pin(SD_MISO))
     try:
@@ -267,6 +306,8 @@ def _state_file():
 def _save_state(name):
     """Remember the last picture on the card. A full or failing card becomes a visible
     "Card error" instead of the frame quietly showing the same picture forever."""
+    if _card_moved():  # not the card the picture came from, or none at all: don't write
+        raise Problem("card-moved", "")
     try:
         _write_text(_state_file(), name)
     except OSError as e:
@@ -489,6 +530,10 @@ def run_once(on_battery=True):
         screen = p.args[0]
         detail = p.args[1] if len(p.args) > 1 else ""
         print("%s: %s" % (screen, detail))
+        if _card_moved():
+            # Taken out or swapped since it was mounted, so a message would be out of date.
+            # usb_loop() updates the panel as soon as the card sits still.
+            return "card-moved"
         title, lines = _MESSAGES[screen]
         if detail and screen != "no-card":
             lines = tuple(lines) + ("",) + tuple(_wrap(detail, max_lines=3))
@@ -518,33 +563,29 @@ def _report(e):
 
 def usb_loop(show_now=True):
     """On USB power: a new picture every USB_INTERVAL_MIN minutes, until USB goes away."""
+    global _switch
     # At least 10 s; at most ~5.8 days, the longest step time.ticks_add() allows.
     interval_ms = min(max(10_000, int(USB_INTERVAL_MIN * 60_000)), 500_000_000)
     print("USB power: new picture every %s min. Ctrl-C stops the slideshow." % USB_INTERVAL_MIN)
-    detect = Pin(SD_DETECT_PIN, Pin.IN, Pin.PULL_UP)
-    level = detect.value()
-    changed_at = None
+    _switch = _CardSwitch()
+    seen = 0  # card moves dealt with so far
     due = time.ticks_ms()
     if not show_now:
         due = time.ticks_add(due, interval_ms)
     while usb_power():
         now = time.ticks_ms()
+        # A card went in or out (either switch polarity) and has sat still for a second:
+        # show a picture from it, or that there is none.
+        _switch.check()
+        if _switch.moves != seen and time.ticks_diff(now, _switch.moved_at) > 1000:
+            seen = _switch.moves
+            due = now
         if time.ticks_diff(now, due) >= 0:
             try:
                 run_once(on_battery=False)
             except Exception as e:
                 _report(e)
             due = time.ticks_add(time.ticks_ms(), interval_ms)
-        # A card was inserted or removed (either switch polarity): update soon.
-        if detect.value() != level:
-            if changed_at is None:
-                changed_at = now
-            elif time.ticks_diff(now, changed_at) > 1000:
-                level = detect.value()
-                changed_at = None
-                due = now
-        else:
-            changed_at = None
         time.sleep_ms(200)
 
 

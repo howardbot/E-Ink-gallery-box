@@ -46,6 +46,13 @@ PCB_CLEAR = 2.0            # gap between carrier board and the walls
 STANDOFF = 8.0             # M2.5 standoffs between back panel and carrier board
 KERF = 0.0                 # your laser's kerf (mm): the mat window, display pocket and button slot then come out at their nominal size
 
+# Keyhole for wall hanging. The screw's head ends up inside the case, between the NEXT
+# switch and the battery, so there is only room for a small one (checked below).
+KEY_HEAD, KEY_SHANK = 6.5, 3.0   # largest screw head, screw thickness
+KEY_TOP = 20.5                   # top end of the slot
+KEY_DROP = 4.5                   # how far the frame slides down onto the screw
+KEY_GAP = 2.0                    # least distance between the opening and the battery bay
+
 # BOOTSEL button on the Pico, relative to the Pico centre in board coordinates
 # (USB pointing +x).  Estimated from KiCad's Pico 3D model; the hole is generous.
 BOOTSEL_REL = (13.5, -3.6)
@@ -112,6 +119,16 @@ def grow(poly_rect, d):
 
 def circle_poly(cx, cy, r, n=40):
     return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def keyhole_poly(cx, cy, r, half_slot, top, n=36):
+    """Round hole with a slot above it, as one closed outline."""
+    a0 = math.asin(half_slot / r)              # where the sides of the slot meet the circle
+    pts = [(cx - half_slot, top), (cx + half_slot, top)]
+    for k in range(n + 1):
+        a = a0 + 2 * (math.pi - a0) * k / n
+        pts.append((cx + r * math.sin(a), cy - r * math.cos(a)))
+    return pts
 
 
 class Part:
@@ -189,17 +206,20 @@ for (x, y) in holes_back:
     p.circles.append((x, y, 1.45))                          # M2.5 to the PCB standoffs
 p.circles.append((led_back[0], led_back[1], 1.6))           # charge LED window
 p.circles.append((boot_back[0], boot_back[1], 2.5))         # BOOTSEL access (toothpick)
-kx, ky = OW / 2, 28.0                                       # keyhole for wall hanging
-key = circle_poly(kx, ky, 3.9, 36)
-slot = rect(kx - 1.9, ky - 7.5, kx + 1.9, ky)
-p.cuts.append(key); p.cuts.append(slot)
-p.keyhole = (kx, ky)
+kx, hang_y = OW / 2, KEY_TOP + KEY_SHANK / 2                # keyhole: where the screw sits when the frame hangs
+ky, key_r = hang_y + KEY_DROP, KEY_HEAD / 2 + 0.25          # round hole the screw's head goes in by
+p.keyhole = (KEY_TOP, ky + key_r)
+for ref, (x1, y1, x2, y2) in geo["courtyards"].items():
+    assert (OFF + x1 > kx + KEY_HEAD / 2 or OFF + x2 < kx - KEY_HEAD / 2 or
+            OFF + y1 > p.keyhole[1] or OFF + y2 < hang_y - KEY_HEAD / 2), "a screw in the keyhole would hit " + ref
+assert p.keyhole[1] + KEY_GAP <= OFF + geo["bay"][1] + 1e-6, "keyhole too close to the battery"
+p.cuts.append(keyhole_poly(kx, ky, key_r, KEY_SHANK / 2 + 0.2, KEY_TOP))
 p.engrave += [(OW / 2, 9.0, 3.2, "E-INK GALLERY BOX", "middle"),
               (led_back[0] - 3.0, led_back[1] + 0.9, 2.0, "CHG", "end"),
               (boot_back[0] - 3.6, boot_back[1] + 0.9, 2.0, "BOOT", "end"),
               (OW - 3.0, usb_y + 0.9, 2.2, "USB >", "end"),
               (OW / 2, OH - 6.0, 2.0, "open: 4 corner screws", "middle"),
-              (kx, ky + 7.5, 2.0, "wall hook", "middle")]
+              (kx, ky + 7.5, 2.0, "wall hook, 3 mm screw", "middle")]
 parts.append(p)
 
 # --- BUTTON: T-shaped wooden button that slides in S5's slot ---------------------
@@ -426,7 +446,7 @@ def write_drawings():
         elif p.name == "DISP":
             iv = [(0, mod_cy - ph / 2), (mod_cy + ph / 2, OH)]
         elif p.name == "BACK":
-            iv = [(0, 28 - 7.5), (28 + 3.9, OH)]
+            iv = [(0, p.keyhole[0]), (p.keyhole[1], OH)]
         else:
             iv = [(0, RAIL), (OH - RAIL, OH)] if not getattr(p, "has_button", False) else [(OH - RAIL, OH)]
         for a, b in iv:
