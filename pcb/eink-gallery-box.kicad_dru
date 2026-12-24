@@ -1,0 +1,8 @@
+(version 1)
+
+# A via hole inside a solder pad drains the solder away from the joint. KiCad's normal clearance
+# checks skip copper of the same net, so this has to be asked for. 0.2 mm keeps the hole clear of
+# the pad and leaves a strip of solder mask between the pad and the via's copper ring.
+(rule "via holes stay out of solder pads"
+  (constraint physical_hole_clearance (min 0.2mm))
+  (condition "A.Type == 'Via' && B.Type == 'Pad' && B.Pad_Type == 'SMD'"))
