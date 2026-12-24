@@ -41,6 +41,11 @@ CLASSES = sorted(set(widths.values()) | {0.4})               # track widths in u
 # occupancy arrays: [class][layer] -> int32 grid holding owning net id (FREE / MULTI)
 occ = {w: [np.full((NY, NX), FREE, np.int32) for _ in LAYERS] for w in CLASSES}
 occ_via = [np.full((NY, NX), FREE, np.int32) for _ in LAYERS]
+# No via may sit in or right next to a surface-mount pad, not even one of the same net: the open
+# hole would drain the solder away from the joint. The gap is from pad copper to the via's centre;
+# it leaves 0.1 mm of solder mask between the pad and the via's ring.
+VIA_PAD_GAP = VIA_D / 2 + 0.1
+via_ban = np.zeros((NY, NX), bool)
 
 
 def expand_of(w):
@@ -143,6 +148,10 @@ def build_static():
             li = LAYERS.index(lname)
             for poly in polys:
                 add_polygon(poly, li, nid)
+                if "drill" not in p:
+                    xs = [q[0] for q in poly]; ys = [q[1] for q in poly]
+                    i1, i2, j1, j2 = window(min(xs), min(ys), max(xs), max(ys), VIA_PAD_GAP + G)
+                    via_ban[j1:j2 + 1, i1:i2 + 1] |= poly_mask(poly, VIA_PAD_GAP + 0.01, i1, i2, j1, j2)
         if "drill" in p:
             x, y, d = p["drill"]
             for li in (0, 1):   # hole-to-copper clearance (NPTH has no ring)
@@ -162,7 +171,7 @@ def build_static():
 
 def free_masks(nid, w):
     f = [(occ[w][li] == FREE) | (occ[w][li] == nid) for li in (0, 1)]
-    v = ((occ_via[0] == FREE) | (occ_via[0] == nid)) & ((occ_via[1] == FREE) | (occ_via[1] == nid))
+    v = ((occ_via[0] == FREE) | (occ_via[0] == nid)) & ((occ_via[1] == FREE) | (occ_via[1] == nid)) & ~via_ban
     return f, v
 
 

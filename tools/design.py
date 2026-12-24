@@ -16,8 +16,8 @@ examples run unchanged):
 
 PROJECT = "eink-gallery-box"
 TITLE = "E-Ink Gallery Box - Pico carrier"
-REV = "1.2"
-DATE = "2026-12-08"
+REV = "1.3"
+DATE = "2026-12-23"
 
 # ---------------------------------------------------------------------------
 # Parts.  sch = (x, y, rotation) on the A3 schematic sheet (mm).
@@ -29,7 +29,7 @@ PARTS = [
     # --- MCU -------------------------------------------------------------
     dict(ref="U1", lib="MCU_Module:RaspberryPi_Pico", value="Raspberry Pi Pico / Pico W / Pico 2 (W)",
          fp="Module:RaspberryPi_Pico_Common_Unspecified", mpn="SC0915 (Pico) / SC0918 (Pico W)",
-         note="Solder flat via castellations (thinnest) or on 2.54 mm headers", sch=(210.82, 172.72, 0)),
+         note="Solder flat via castellations; the case leaves no room for header sockets", sch=(210.82, 172.72, 0)),
 
     # --- battery, reverse protection, charger -----------------------------
     dict(ref="J4", lib="Connector_Generic:Conn_01x02", value="LiPo 3.7V (JST-PH)",
@@ -40,25 +40,29 @@ PARTS = [
          sch=(63.5, 50.8, 0)),
     # Q1's gate is not simply tied to GND: with USB in, the charger would then turn Q1 on even with a
     # reversed cell. Q3 conducts only when BAT_RAW is below GND (reversed plug) and turns Q4 on, which
-    # pulls Q1's gate up to its source. R17 ties Q4's gate to BAT_RAW (not VBAT), so with a reversed
-    # cell no current flows from the protected side into the cell and VBAT stays at 0 V, USB or not.
-    # A cell whose own protection has tripped (reads ~0 V) still gets the charger, because Q3 stays
-    # off at 0 V. In normal use all four parts carry no current.
+    # pulls Q1's gate up to its source. In normal use all four parts carry no current.
+    # The resistor values matter:
+    #  - R17 goes to VBAT, not to BAT_RAW. On BAT_RAW (rev 1.2) a low or tripped cell held Q4 on, so
+    #    a battery plugged in after USB was not charged.
+    #  - R16 is far smaller than R17. With a reversed cell and no USB they divide the cell voltage, and
+    #    330R / 100k leaves VBAT about 0.01 V below ground (the chips on VBAT allow -0.3 V).
+    #  - R16 also sets how fast Q1 lets go when a reversed cell is plugged in while USB is on. At 1M the
+    #    gate charge keeps Q1 on for hundreds of microseconds with the cell shorted across it.
     dict(ref="Q3", lib="Transistor_FET:AO3400A", value="AO3400A", fp="Package_TO_SOT_SMD:SOT-23",
          mpn="AO3400A", lcsc="C20917", note="Reversed-battery detector", sch=(35.56, 83.82, 0)),
-    dict(ref="R17", lib="Device:R", value="1M", fp=R0805, mpn="0805W8F1004T5E", lcsc="C17514",
-         note="Keeps Q4 off; tied to BAT_RAW so a reversed cell draws nothing", sch=(53.34, 83.82, 0)),
+    dict(ref="R17", lib="Device:R", value="100k", fp=R0805, mpn="0805W8F1003T5E", lcsc="C149504",
+         note="Keeps Q4 off", sch=(50.8, 83.82, 0)),
     dict(ref="Q4", lib="Transistor_FET:AO3401A", value="AO3401A", fp="Package_TO_SOT_SMD:SOT-23",
          mpn="AO3401A", lcsc="C15127", note="Holds Q1 off while the battery is reversed", sch=(73.66, 83.82, 180)),
-    dict(ref="R16", lib="Device:R", value="1M", fp=R0805, mpn="0805W8F1004T5E", lcsc="C17514",
-         note="Turns Q1 on (gate to GND)", sch=(99.06, 83.82, 0)),
+    dict(ref="R16", lib="Device:R", value="330R", fp=R0805, mpn="0805W8F3300T5E", lcsc="C17630",
+         note="Turns Q1 on (gate to GND); keep it far below R17", sch=(99.06, 83.82, 0)),
     dict(ref="U3", lib="Battery_Management:MCP73831-2-OT", value="MCP73831-2-OT",
          fp="Package_TO_SOT_SMD:SOT-23-5", mpn="MCP73831T-2ACI/OT", lcsc="C424093",
          note="LiPo charger, 4.20 V", sch=(109.22, 50.8, 0)),
     dict(ref="C1", lib="Device:C", value="4.7uF", fp=C0805, mpn="CL21A475KAQNNNE", lcsc="C1779", sch=(81.28, 50.8, 0)),
     dict(ref="C2", lib="Device:C", value="4.7uF", fp=C0805, mpn="CL21A475KAQNNNE", lcsc="C1779", sch=(137.16, 50.8, 0)),
-    dict(ref="R4", lib="Device:R", value="4.7k", fp=R0805, mpn="0805W8F4701T5E", lcsc="C17673",
-         note="Charge current = 1000/R(kOhm) mA = 213 mA", sch=(86.36, 68.58, 0)),
+    dict(ref="R4", lib="Device:R", value="10k", fp=R0805, mpn="0805W8F1002T5E", lcsc="C17414",
+         note="Charge current = 1000/R(kOhm) mA = 100 mA", sch=(86.36, 68.58, 0)),
     dict(ref="R5", lib="Device:R", value="1k", fp=R0805, mpn="0805W8F1001T5E", lcsc="C17513", sch=(152.4, 45.72, 0)),
     dict(ref="D2", lib="Device:LED", value="CHG (red)", fp="LED_SMD:LED_0805_2012Metric",
          mpn="NCD0805R1", lcsc="C84256", note="On while charging", sch=(139.7, 66.04, 180)),
@@ -149,9 +153,9 @@ NETS = {
         ("J2", "1"), ("TP3", "1"),
     ],
     # battery path
-    "BAT_RAW": [("J4", "1"), ("Q1", "3"), ("Q3", "2"), ("R17", "2")],
+    "BAT_RAW": [("J4", "1"), ("Q1", "3"), ("Q3", "2")],
     "VBAT": [("Q1", "2"), ("U3", "3"), ("C2", "1"), ("U2", "1"), ("U2", "6"), ("C3", "1"),
-             ("SW1", "1"), ("R3", "1"), ("Q2", "2"), ("TP1", "1"), ("Q4", "2"), ("Q6", "2"), ("R19", "2")],
+             ("SW1", "1"), ("R3", "1"), ("Q2", "2"), ("TP1", "1"), ("Q4", "2"), ("R17", "2"), ("Q6", "2"), ("R19", "2")],
     "Q1_GATE": [("Q1", "1"), ("Q4", "3"), ("R16", "1")],
     "Q4_GATE": [("Q4", "1"), ("Q3", "3"), ("R17", "1")],
     "VBUS": [("U1", "40"), ("U3", "4"), ("C1", "1"), ("R5", "1")],
@@ -194,7 +198,7 @@ POWER_SYMBOL = {"GND": "power:GND", "3V3": "power:+3V3"}
 NOTES = [
     ((22.86, 279.4), "Power: a LiPo (with protection circuit) feeds the TPL5110 timer only. Every wake interval, or when NEXT is pressed,\n"
                      "the timer turns Q2 on and the Pico boots, shows the next picture, then drives GP15 high to cut its own power (Q5/Q6 pass DONE on at battery level).\n"
-                     "Standby draw is well under 1 uA from the timer. USB on the Pico charges the cell (213 mA) and powers the Pico directly.\n"
+                     "Standby draw is well under 1 uA from the timer. USB on the Pico charges the cell (100 mA) and powers the Pico directly.\n"
                      "Q1 blocks a reversed battery. Q3 detects a reversed plug and turns Q4 on, which holds Q1 off even while the charger runs."),
 ]
 

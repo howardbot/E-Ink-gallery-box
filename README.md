@@ -28,14 +28,14 @@ This repo now contains a complete, checked design for both halves of the concept
                             │        ▲  ▲
                             │   NEXT │  └── GP15 "DONE" from the Pico (cuts the power)
                             │  button┘
- Pico USB ─> VBUS ─> MCP73831 charger (213 mA, red LED) ─┘
+ Pico USB ─> VBUS ─> MCP73831 charger (100 mA, red LED) ─┘
 ```
 
 1. Every ~59 minutes (set by R1) or when **NEXT** on top of the frame is pressed, the TPL5110 switches the battery onto the Pico.
 2. The Pico boots, reads the next image from the microSD card, draws it, puts the display to sleep and sets **GP15 high**.
 3. The timer immediately switches everything off again. The e-paper keeps the picture with no power.
 
-When USB is plugged in, the Pico runs from USB (for programming / copying photos) and the battery charges.
+When USB is plugged in, the Pico runs from USB (for programming / copying photos) and the battery charges at about 100 mA, so an empty 600 mAh cell takes around 7 hours.
 
 Change the wake interval by changing R1: 124 kΩ ≈ 59 min, 169 kΩ ≈ 2 h (maximum), 93.1 kΩ ≈ 30 min. The firmware does not skip wake-ups to make the gap longer (see *Known limitations* under *Firmware*).
 
@@ -77,7 +77,7 @@ Stack order, front to back: `F1` (front, use your nicest wood) · `F2` · `MAT` 
 ![Cross-section](docs/overview/img/cross-section.png)
 
 ### 4. Assemble
-1. Solder the SMD parts (if not assembled), then the Pico flat by its castellated edge (headers also fit), the switch and the battery socket.
+1. Solder the SMD parts (if not assembled), then the Pico flat by its castellated edge (header sockets don't fit in the case), the switch and the battery socket.
 2. Glue `F1`→`S6` using toothpicks in the corner holes for alignment. Put the button into `S5`'s slot before gluing `S6` on, and keep glue away from it.
 3. Cut the Dupont ends off the Waveshare cable and solder the wires into **J2** from the back of the board, following the labels (3V3 GND DIN CLK CS DC RST BUSY PWR).
 4. Place the display in the `DISP` pocket, picture facing forward, cable end down.
@@ -196,10 +196,10 @@ On battery, R1 sets the interval (see *How it works*). On USB the timer chip doe
 
 ## Check before you cut / known caveats
 - **Measure your display module.** The pocket assumes the 38.0 × 89.5 mm board Waveshare lists, with ±2 mm of up/down play so you can centre the picture by eye. Change `MOD_W` / `MOD_H` in `tools/gen_enclosure.py` if yours differs.
-- **Battery polarity:** JST-PH LiPos are sold with both polarities; match red to **+**. A reversed cell is blocked with or without USB: Q3 notices the reversed plug and Q4 holds Q1 off, so no current flows into the cell. The frame only runs once the plug is the right way round.
+- **Battery polarity:** JST-PH LiPos are sold with both polarities; match red to **+**. A reversed cell is blocked with or without USB: Q3 notices the reversed plug and Q4 holds Q1 off. The frame only runs once the plug is the right way round; until then the charge light can still come on.
 - **Button feel:** if the wooden button doesn't click, sand the underside of its head a little; if it clicks too early, add a paper shim.
 - KiCad's DRC lists one warning: the Pico footprint "does not match library". This happens even with an untouched footprint from KiCad 10's own library.
-- This is revision 1.2 and has not been built yet. Order the 5-board minimum and test one before relying on it.
+- This is revision 1.3 and has not been built yet. Order the 5-board minimum and test one before relying on it.
 
 ## Repository layout
 
