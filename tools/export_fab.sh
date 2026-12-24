@@ -47,7 +47,7 @@ with open(os.path.join(out, "bom-full.csv"), "w", newline="") as f:
         w.writerow([r["Qty"], r["Refs"], r["Value"], r["Footprint"], r["MPN"], r["LCSC"],
                     "SMD (JLCPCB can place)" if smd else "hand-solder"])
 # JLCPCB assembly BOM: SMD parts only
-smd_refs = set()
+smd_refs = {}      # ref -> LCSC number
 with open(os.path.join(out, "bom-jlcpcb.csv"), "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
@@ -55,16 +55,21 @@ with open(os.path.join(out, "bom-jlcpcb.csv"), "w", newline="") as f:
         if r["DNP"].strip() or not r["Footprint"].startswith(SMD_PREFIX):
             continue
         refs = r["Refs"]
-        smd_refs.update(x.strip() for x in refs.split(","))
+        smd_refs.update((x.strip(), r["LCSC"]) for x in refs.split(","))
         w.writerow([r["Value"], refs, r["Footprint"].split(":")[1], r["LCSC"]])
-# JLCPCB CPL from KiCad position file
+# JLCPCB CPL from KiCad position file. JLCPCB turns each part from the zero position of its own
+# library drawing, which for these parts is not KiCad's: degrees to add, by LCSC number. Found by
+# comparing the pads of the two footprints; do that again when one of these parts is replaced.
+JLC_TURN = {"C15127": 180, "C20917": 180, "C2651358": 180, "C424093": -90}   # Q1-Q6, U2, U3
 pos = list(csv.DictReader(open("build/pos.csv")))
 with open(os.path.join(out, "cpl-jlcpcb.csv"), "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
     for p in pos:
         if p["Ref"] in smd_refs:
-            w.writerow([p["Ref"], p["PosX"] + "mm", p["PosY"] + "mm", "Top", p["Rot"]])
+            turn = JLC_TURN.get(smd_refs[p["Ref"]], 0)
+            rot = "%.6f" % ((float(p["Rot"]) + turn) % 360) if turn else p["Rot"]
+            w.writerow([p["Ref"], p["PosX"] + "mm", p["PosY"] + "mm", "Top", rot])
 print("BOM groups:", len(rows), "| SMD placements:", len(smd_refs))
 EOF
 cp build/erc.rpt "$OUT/erc-report.txt"; cp build/drc.rpt "$OUT/drc-report.txt"

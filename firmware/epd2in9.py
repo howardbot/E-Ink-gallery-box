@@ -75,6 +75,14 @@ class EPD:
                 raise OSError("e-paper busy for %d ms - check the display cable" % timeout_ms)
             time.sleep_ms(10)
 
+    def _wait_started(self, timeout_ms=200):
+        """Wait for BUSY to go high, the sign that a refresh has begun; OSError if it never does."""
+        start = time.ticks_ms()
+        while not self._busy.value():
+            if time.ticks_diff(time.ticks_ms(), start) > timeout_ms:
+                raise OSError("e-paper did not start the refresh - check the display cable")
+            time.sleep_ms(1)
+
     def init(self, border=BORDER_BLACK):
         """Wake the panel with a hardware reset and set it up for a full refresh."""
         if self._pwr is not None:
@@ -110,9 +118,12 @@ class EPD:
         # (datasheet table 6-5), so only the black/white RAM is written.
         self._command(0x24, buf)
         self._command(0x22, bytes((_FULL_REFRESH,)))
-        self._command(0x20)                       # master activation
         self._refreshing = True
+        self._command(0x20)                       # master activation
         try:
+            # BUSY has to go high and then low again. If the panel missed the command,
+            # BUSY just stays low, and that must not pass for a finished refresh.
+            self._wait_started()
             self.wait_idle(timeout_ms)
         except OSError:
             self._refreshing = False              # give up; sleep() won't wait again
