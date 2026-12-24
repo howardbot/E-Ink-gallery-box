@@ -41,6 +41,9 @@ LOW_BATTERY_V = getattr(config, "LOW_BATTERY_V", 3.45)
 BLACK_BORDER = getattr(config, "BLACK_BORDER", True)
 
 LOW_BATTERY_RESUME_V = 0.15  # extra volts needed to leave the "Please charge" screen
+# The Pico needs VSYS >= 1.8 V, so a lower reading can't come from a battery that is
+# running it. It means a measurement problem (no divider fitted, say) and is ignored.
+MIN_BATTERY_READING_V = 1.8
 
 WIDTH = epd2in9.WIDTH
 HEIGHT = epd2in9.HEIGHT
@@ -87,7 +90,11 @@ def usb_power():
 
 def battery_volts():
     """Battery voltage (ADC0 reads VBAT / 2). Only meaningful while running on battery."""
-    adc = ADC(VBAT_PIN)
+    # A Pin, not the number 26: MicroPython 1.22 and 1.23 turn ADC(26) into channel 0
+    # without setting up the pin, so the pad's pull-down stays on and loads the
+    # 100k/100k divider (a full battery then reads about 2.3 V).
+    adc = ADC(Pin(VBAT_PIN))
+    time.sleep_ms(40)  # C5 and the divider (5 ms time constant) recover from the pull-down
     readings = sorted([adc.read_u16() for _ in range(9)])
     return readings[4] * 2 * 3.3 / 65535
 
@@ -463,7 +470,7 @@ def run_once(on_battery=True):
         limit = LOW_BATTERY_V
         if _screen().startswith("low-battery"):
             limit += LOW_BATTERY_RESUME_V  # stay on "Please charge" until it was charged
-        if 2.5 < volts < limit:  # below 2.5 V the reading cannot be a working battery
+        if MIN_BATTERY_READING_V <= volts < limit:
             _show_message(buf, "low-battery", ("Please", "charge"),
                           ("Battery %.2f V" % volts,), battery=True)
             return "low-battery"

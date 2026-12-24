@@ -11,6 +11,7 @@ run only when Pillow is installed. This checks logic, not hardware.
 
 import importlib
 import importlib.util
+import math
 import os
 import random
 import shutil
@@ -156,11 +157,23 @@ class SPI:
 
 
 class ADC:
-    def __init__(self, pin):
-        assert pin == 26
+    """GP26 behind the 100k/100k divider and C5 (100 nF). Like MicroPython 1.22 and
+    1.23, ADC(26) with a plain number leaves the pad's pull-down (about 60k) on, which
+    loads the divider; ADC(Pin(26)) switches it off, and the pin then recovers to
+    VBAT / 2 with a 5 ms time constant."""
+
+    def __init__(self, source):
+        self.pin = isinstance(source, Pin)
+        assert (source.id if self.pin else source) == 26
+        self.since = board.now
 
     def read_u16(self):
-        return max(0, min(65535, int(board.vbat / 2 / 3.3 * 65535)))
+        low_r7 = 100e3 * 60e3 / (100e3 + 60e3)          # R7 with the pull-down across it
+        volts = board.vbat * low_r7 / (100e3 + low_r7)
+        if self.pin:
+            settled = board.vbat / 2
+            volts = settled - (settled - volts) * math.exp(-(board.now - self.since) / 5.0)
+        return max(0, min(65535, int(volts / 3.3 * 65535)))
 
 
 machine = types.ModuleType("machine")
@@ -488,6 +501,18 @@ class TestBattery(Base):
         board.vbat = 3.40
         self.wake()
         self.assertEqual(len(board.panel.shown), 3)          # charge screen again
+
+    def test_battery_reading_is_accurate(self):
+        for volts in (4.2, 3.7, 3.3, 2.2):
+            board.vbat = volts
+            self.assertAlmostEqual(gallery.battery_volts(), volts, delta=0.02)
+
+    def test_deeply_discharged_battery_shows_charge_screen(self):
+        self.add_picture("a.bmp", pattern(42))
+        board.vbat = 2.2                      # nearly flat, but still running the Pico
+        self.wake()
+        self.assertIn("low-battery", gallery._screen())
+        self.assertNotIn(("mount",), board.log)
 
     def test_unusable_battery_reading_is_ignored(self):
         self.add_picture("a.bmp", pattern(11))
