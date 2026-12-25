@@ -5946,7 +5946,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7uF"
+		(property "Value" "10uF"
 			(at 0 1.68 90)
 			(layer "F.Fab")
 			(uuid "c05a994d-aa48-4fd3-8694-8bffe4a05da5")
@@ -5991,7 +5991,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C1779"
+		(property "LCSC" "C15850"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -6003,7 +6003,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL21A475KAQNNNE"
+		(property "MPN" "CL21A106KAYNNNE"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -11889,7 +11889,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7uF"
+		(property "Value" "10uF"
 			(at 0 1.68 90)
 			(layer "F.Fab")
 			(uuid "9dfd4889-e238-432d-be21-ced6aa8051ae")
@@ -11934,7 +11934,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C1779"
+		(property "LCSC" "C15850"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -11946,7 +11946,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL21A475KAQNNNE"
+		(property "MPN" "CL21A106KAYNNNE"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)

@@ -45,6 +45,7 @@ class Panel:
         self.ram = bytearray(SIZE)
         self.commands = []      # [command, bytearray(data)]
         self.shown = []         # RAM contents at each refresh
+        self.shown_at = []      # and when it started (ms)
         self.border = []        # 0x3C value at each refresh
 
     def write(self, dc, data):
@@ -60,6 +61,7 @@ class Panel:
                 elif c == 0x20:
                     assert not self.asleep, "refresh while in deep sleep"
                     self.shown.append(bytes(self.ram))
+                    self.shown_at.append(board.now)
                     self.border.append(self.last(0x3C))
                     self.busy_from = board.now + self.busy_delay
                     self.busy_until = self.busy_from + 2000
@@ -706,11 +708,11 @@ class TestUSB(Base):
         gallery.main()
         self.assertEqual(len(board.panel.shown), 2)         # boot + after the swap
 
-    def slideshow(self, *events):
-        """Run the slideshow; events are (ms, action), and Ctrl-C ends it at 12 s."""
+    def slideshow(self, *events, until=12_000):
+        """Run the slideshow; events are (ms, action), and Ctrl-C ends it at `until`."""
         def ctrl_c():
             raise KeyboardInterrupt()
-        events = list(events) + [(12_000, ctrl_c)]
+        events = [e for e in events if e[0] < until] + [(until, ctrl_c)]
 
         def hook():
             while events and board.now >= events[0][0]:
@@ -751,6 +753,41 @@ class TestUSB(Base):
         self.assertEqual(len(board.panel.shown), 2)         # boot + from the card put in
         self.assertEqual(gallery._screen(), "")
         self.assertEqual(self.state(), "p0.bmp")
+
+    def test_card_swap_when_a_picture_is_due_moves_on_once(self):
+        # The same card goes out and back in at any time from well before the second picture
+        # is due until its refresh is nearly over: one new picture, and no "No SD card".
+        self.settings["USB_INTERVAL_MIN"] = 3
+        self.boot()
+        self.slideshow(until=190_000)
+        due = int(board.panel.shown_at[1])
+        for start in range(due - 1700, due + 1900, 100):
+            self.tearDown()                                 # a fresh frame and card each time
+            self.setUp()
+            self.settings["USB_INTERVAL_MIN"] = 3
+            self.boot()
+            with self.subTest(ms_from_due=start - due):
+                self.slideshow((start, self.card_out), (start + 600, self.card_in), until=200_000)
+                self.assertEqual(board.panel.shown[0], panel_image(pattern(20)))
+                self.assertEqual(set(board.panel.shown[1:]), {panel_image(pattern(21))})
+                self.assertEqual(self.state(), "p1.bmp")
+
+    def test_card_switch_that_never_settles_does_not_stop_the_slideshow(self):
+        self.settings["USB_INTERVAL_MIN"] = 3
+        self.boot()
+
+        def flap():
+            board.card_detect = 1 - board.card_detect
+        self.slideshow(*[(t, flap) for t in range(170_000, 200_000, 500)], until=200_000)
+        self.assertEqual(len(board.panel.shown), 2)
+
+    def test_at_least_three_minutes_between_timed_pictures(self):
+        self.settings["USB_INTERVAL_MIN"] = 0.1
+        self.boot()
+        self.slideshow(until=400_000)
+        gaps = [b - a for a, b in zip(board.panel.shown_at, board.panel.shown_at[1:])]
+        self.assertEqual(len(gaps), 2)
+        self.assertGreaterEqual(min(gaps), 180_000)
 
     def test_card_switch_glitch_is_ignored(self):
         self.slideshow((5000, lambda: board.interrupt(22)))  # over before the handler ran
@@ -915,7 +952,9 @@ class TestConverter(unittest.TestCase):
         out = os.path.join(self.tmp, "out")
         self.assertEqual(self.run_convert(src, "-o", out), 0)
         path = os.path.join(out, "Holiday_photo.bmp")
-        self.assertEqual(os.path.getsize(path), 4798)
+        self.assertEqual(os.path.getsize(path), 4806)   # 62 header, 4736 pixels, 8 tag
+        with open(path, "rb") as f:
+            self.assertEqual(struct.unpack("<2sI", f.read(6)), (b"BM", 4806))
         buf = bytearray(SIZE)
         gallery.load_bmp(path, buf)
         ref = Image.open(path).convert("1")
@@ -957,6 +996,44 @@ class TestConverter(unittest.TestCase):
         self.assertEqual(open(original, "rb").read(), before)
         self.assertEqual(open(os.path.join(out, "photo-2.bmp"), "rb").read(), first)
         self.assertEqual(sorted(os.listdir(out)), ["photo-2.bmp", "photo-3.bmp", "photo.bmp"])
+
+    def photo(self, name, level):
+        from PIL import Image
+        path = os.path.join(self.tmp, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        Image.new("L", (W, H), level).save(path)
+        return path
+
+    def content(self, *path):
+        with open(os.path.join(self.tmp, *path), "rb") as f:
+            return f.read()
+
+    def test_never_overwrites_a_frame_picture_it_did_not_make(self):
+        src, out = self.photo("art.png", 0), os.path.join(self.tmp, "out")
+        os.makedirs(out)
+        write_bmp(os.path.join(out, "art.bmp"), lambda x, y: 1)  # drawn by hand, in the frame's own format
+        before = self.content("out", "art.bmp")
+        for _ in range(2):                                       # the second run replaces art-2.bmp
+            self.run_convert(src, "-o", out)
+            self.assertEqual(self.content("out", "art.bmp"), before)
+            self.assertEqual(sorted(os.listdir(out)), ["art-2.bmp", "art.bmp"])
+
+    def test_only_replaces_output_of_the_same_photo(self):
+        a, b = self.photo("a/photo.png", 0), self.photo("b/photo.png", 255)
+        out = os.path.join(self.tmp, "out")
+        self.run_convert(a, "-o", out, "--no-autocontrast")
+        first = self.content("out", "photo.bmp")
+        self.run_convert(b, "-o", out, "--no-autocontrast")      # another photo of the same name
+        self.assertEqual(self.content("out", "photo.bmp"), first)
+        self.run_convert(a, b, "-o", out, "--no-autocontrast")   # both again: nothing new
+        self.assertEqual(sorted(os.listdir(out)), ["photo-2.bmp", "photo.bmp"])
+        self.assertEqual(self.content("out", "photo.bmp"), first)
+        with open(os.path.join(out, "photo.bmp"), "r+b") as f:   # touched up by hand since
+            f.seek(-1, 2)
+            f.write(b"\x0f")
+        touched = self.content("out", "photo.bmp")
+        self.run_convert(a, "-o", out, "--no-autocontrast")
+        self.assertEqual(self.content("out", "photo.bmp"), touched)
 
     def test_rerun_replaces_its_own_output(self):
         from PIL import Image

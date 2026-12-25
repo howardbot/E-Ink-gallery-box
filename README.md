@@ -35,7 +35,11 @@ This repo now contains a complete, checked design for both halves of the concept
 2. The Pico boots, reads the next image from the microSD card, draws it, puts the display to sleep and sets **GP15 high**.
 3. The timer immediately switches everything off again. The e-paper keeps the picture with no power.
 
-When USB is plugged in, the Pico runs from USB (for programming / copying photos) and the battery charges at about 100 mA, so an empty 600 mAh cell takes around 7 hours. Use a phone charger or a port on the computer itself, not an unpowered hub: a hub may supply only 100 mA per port, and charging alone takes that much.
+When USB is plugged in, the Pico runs from USB (for programming / copying photos) and the battery charges at about 100 mA, so an empty 600 mAh cell takes around 7 hours.
+
+- **Charge from a phone charger.** From the moment it is plugged in, the board draws those 100 mA plus what the Pico needs. The USB rules allow only 100 mA in all until the computer has set the device up, and 2.5 mA while the computer sleeps. A computer's own ports normally supply 500 mA either way, but an unpowered hub may not.
+- **Charge at room temperature.** The board doesn't measure how warm the cell is. A LiPo cell must only be charged within the limits in its data sheet, usually 0 to 45 °C, so keep the frame out of the sun, the cold and the heat of a radiator while it charges.
+- **To charge more slowly**, change R4: 10 kΩ gives 100 mA, 20 kΩ gives 50 mA.
 
 Change the wake interval by changing R1: 124 kΩ ≈ 59 min, 169 kΩ ≈ 2 h (maximum), 93.1 kΩ ≈ 30 min. The firmware does not skip wake-ups to make the gap longer (see *Known limitations* under *Firmware*).
 
@@ -63,7 +67,7 @@ Optional: let JLCPCB place the small parts with [`bom-jlcpcb.csv`](pcb/fab/bom-j
 ### 2. Buy the rest
 - Raspberry Pi Pico (or Pico W / Pico 2 / Pico 2 W)
 - Waveshare 2.9inch e-Paper Module (296 × 128) with its cable
-- LiPo 3.7 V **with protection board** and JST-PH 2.0 plug, max 32 × 42 × 6 mm
+- LiPo 3.7 V **with protection board** and JST-PH 2.0 plug, max 32 × 42 × 6 mm. Its data sheet should list a charge voltage of 4.20 V, a charge current of 100 mA or more, and protection against over-charge, over-discharge and over-current. Best is a pack that also stops charging when it gets too hot or too cold, because the board can't do that.
 - C&K PTS645VL31-2 LFS right-angle tactile switch, JST S2B-PH-K-S side-entry socket
 - 4 × M2.5 × 8 mm standoffs + 8 × M2.5 × 5 mm screws, 4 × M2.5 × 10 mm (or #2 × 3/8") wood screws
 - 3 mm plywood (one 600 × 300 mm sheet), wood glue, black paint, foam tape, a microSD card
@@ -78,15 +82,17 @@ Stack order, front to back: `F1` (front, use your nicest wood) · `F2` · `MAT` 
 
 ### 4. Assemble
 1. Solder the SMD parts (if not assembled), then the Pico flat by its castellated edge (header sockets don't fit in the case), the switch and the battery socket.
-2. Glue `F1`→`S6` using toothpicks in the corner holes for alignment. Put the button into `S5`'s slot before gluing `S6` on, and keep glue away from it.
+2. Stack `F1`→`S6` without glue first. The labels go to the front and to the top. Seen from the front, the button slot in `S5` must be at the top and the USB opening on the left. Then glue, using toothpicks in the corner holes for alignment. Put the button into `S5`'s slot before gluing `S6` on, and keep glue away from it.
 3. Cut the Dupont ends off the Waveshare cable and solder the wires into **J2** from the back of the board, following the labels (3V3 GND DIN CLK CS DC RST BUSY PWR).
 4. Place the display in the `DISP` pocket, picture facing forward, cable end down.
-5. Screw the board to the back panel on the standoffs, tape the LiPo into the marked bay, plug it in (red wire to **+**).
-6. Show a test image, slide the display until the picture is square in the mat, tape it, add a strip of soft foam between display and board, and screw the back on.
+5. Flash the Pico and try the board over USB, still without the battery (see *Firmware*). Unplug USB again.
+6. Connect the LiPo while the board is still loose. Check that its red wire meets the **+** on the board, push the plug in, and only then tape the cell into the marked bay: next to a 32 mm wide cell there is less than 1 mm to spare for the plug.
+7. Screw the board to the back panel on the standoffs. No wire may be pinched, and the cell must not press against the panel.
+8. Show a test image, slide the display until the picture is square in the mat, tape it, add a strip of soft foam between display and board, and screw the back on.
 
 The USB port is reachable through the opening in the left side (seen from the front). The back panel has a hole to watch the charge LED, a hole to press the Pico's BOOTSEL button with a toothpick (hold it while plugging in USB to flash firmware), and a keyhole for wall hanging.
 
-To hang the frame, use a 3 mm screw with a head of at most 6.5 mm and leave about 4 mm between the head and the wall. The head goes into the case between the NEXT switch and the battery, so don't enlarge the keyhole, and keep the battery inside its marked bay.
+To hang the frame, use a 3 mm screw with a head at most 6.5 mm wide and 2.5 mm thick, and leave 6 mm (no more than 7) between the head and the wall. The back panel takes 3 mm of that, and the heads of its own screws hold it up to 2.5 mm off the wall. The head goes into the case between the NEXT switch and the battery, so don't enlarge the keyhole, and keep the battery inside its marked bay.
 
 To swap the microSD card, unscrew the back panel and lift it out with the board still on it. The card pops out towards the top of the board, clear of the standoffs.
 
@@ -135,7 +141,7 @@ pip install Pillow
 python3 firmware/tools/convert.py ~/Pictures/frame/*.jpg -o /Volumes/CARD/images
 ```
 
-The converter turns each photo upright (EXIF), crops the middle to the frame's portrait shape, scales it to 128 × 296, stretches the contrast, sharpens it a little and dithers it to black and white (Floyd–Steinberg). Folders work as inputs too; HEIC photos need `pip install pillow-heif` as well. It never writes over your files. It replaces only its own earlier output of the same name; if any other file already has that name, or the name is one of the input photos, the new file gets `-2`, `-3`, … instead.
+The converter turns each photo upright (EXIF), crops the middle to the frame's portrait shape, scales it to 128 × 296, stretches the contrast, sharpens it a little and dithers it to black and white (Floyd–Steinberg). Folders work as inputs too; HEIC photos need `pip install pillow-heif` as well. It never writes over your files. The only thing it replaces is its own earlier output from the same photo (same folder, same file name), and only if that file hasn't been changed since. If anything else already has the name, the new file gets `-2`, `-3`, … instead.
 
 | Option | Effect |
 |---|---|
@@ -146,20 +152,21 @@ The converter turns each photo upright (EXIF), crops the middle to the frame's p
 | `--no-autocontrast` | keep the photo's own black and white points |
 | `--number` | names the files `001-…`, `002-…` so the frame keeps the command-line order |
 
-The files are ordinary Windows BMPs: 128 × 296 pixels, 1 bit per pixel, uncompressed, two-colour palette (0 = black, 1 = white), 4798 bytes each. Any image viewer shows exactly what the frame will show. The firmware also accepts top-down BMPs and the opposite palette order.
+The files are ordinary Windows BMPs: 128 × 296 pixels, 1 bit per pixel, uncompressed, two-colour palette (0 = black, 1 = white), 4806 bytes each. The last 8 bytes are a tag by which the converter knows its own files; the frame and image viewers ignore it. Any image viewer shows exactly what the frame will show. The firmware also accepts top-down BMPs and the opposite palette order.
 
 ### 5. What the frame does
 - **On battery** (timer or NEXT): it mounts the card, reads the next picture, refreshes the panel (with a black border) and puts the panel into deep sleep. Then it writes the picture's name to `gallery-state.txt`, unmounts the card and drives GP15 (DONE) high. The name is only saved once the panel has reported a complete refresh (BUSY goes high, then low again), so a failed refresh doesn't skip a picture. Most of the 3-4 s awake time (an estimate) is the panel's own refresh.
 - **Battery low** (below 3.45 V): it shows *Please charge* instead and leaves the card alone. Later wake-ups don't redraw that screen, to save the last of the charge, until the battery is above 3.60 V again. A reading below 1.8 V is ignored: the Pico can't run from less, so it can only be a measurement problem such as a missing divider.
 - **No card, a card it can't use (not FAT32, full or failing, so `gallery-state.txt` can't be saved), no pictures**: a message on the panel. The same message is not redrawn at every wake-up; the Pico remembers what is on screen in `gallery-screen.txt` on its own flash.
-- **On USB** (GP24, or WL_GPIO2 on the W boards): the Pico stays on and the picture changes every `USB_INTERVAL_MIN` minutes. Ctrl-C stops the slideshow and gives you the REPL. mpremote's `cp` and `exec` interrupt it by themselves; in Thonny, or after `mpremote repl`, press Ctrl-C (or Thonny's Stop button). After swapping the card, a picture from the new card appears about a second later, also when the swap was quick or came during a refresh. If the card is taken out during a refresh, the frame doesn't try to save to it. Unplugging USB ends with DONE, like a battery wake-up.
+- **On USB** (GP24, or WL_GPIO2 on the W boards): the Pico stays on and the picture changes every `USB_INTERVAL_MIN` minutes. Ctrl-C stops the slideshow and gives you the REPL. mpremote's `cp` and `exec` interrupt it by themselves; in Thonny, or after `mpremote repl`, press Ctrl-C (or Thonny's Stop button). After swapping the card, a picture from the new card appears about a second later, also when the swap was quick or came during a refresh. If you put the same card back just as a picture is due, the frame still moves on by one picture only. If the card is taken out during a refresh, the frame doesn't try to save to it.
+- **Unplugging USB**: pull the plug only when the picture has been still for a few seconds, because the frame writes to the card right after each change. After a battery wake-up the timer keeps the battery switched off until the next one; unplug USB in that time and the power is gone at once, which can damage a file being written. Otherwise the frame ends with DONE, like a battery wake-up.
 - **Errors**: the error is shown on the panel and DONE still goes high. If the firmware hangs anyway, the TPL5110 should switch the power off at the end of its interval, since it never received DONE.
 
 ### 6. Settings (`config.py`)
 | Setting | Default | |
 |---|---|---|
 | `FLIP_180` | `False` | `True` turns every picture and message by 180°, for a panel mounted upside down |
-| `USB_INTERVAL_MIN` | `60` | minutes between pictures while on USB |
+| `USB_INTERVAL_MIN` | `60` | minutes between pictures while on USB, at least 3 |
 | `LOW_BATTERY_V` | `3.45` | below this, show *Please charge* |
 | `BLACK_BORDER` | `True` | border around the picture area: black, or white with `False` |
 
@@ -167,7 +174,7 @@ Copy `config.py` to the Pico again after changing it.
 
 ### Changing the picture cycle while on USB
 On battery, R1 sets the interval (see *How it works*). On USB the timer chip doesn't restart the Pico, so the firmware times the pictures itself:
-- To change it for good, set `USB_INTERVAL_MIN` in `config.py` (for example `15`; fractions such as `0.5` work, the minimum is 10 s), copy the file over and run `mpremote reset`.
+- To change it for good, set `USB_INTERVAL_MIN` in `config.py` (for example `15`), copy the file over and run `mpremote reset`. The least is 3 minutes: the display's maker asks for at least that long between refreshes.
 - To try a cycle without changing files, stop the slideshow in the REPL (Thonny's shell, or `mpremote repl` and Ctrl-C) and type:
   ```python
   import gallery
@@ -177,7 +184,7 @@ On battery, R1 sets the interval (see *How it works*). On USB the timer chip doe
 - `gallery.show_next()` shows the next picture straight away.
 
 ### Useful at the REPL
-- `gallery.test_pattern()`: a frame along the panel edges, corner marks and an arrow to the top, for step 6 of *Assemble*. If the arrow does not point to the top, change `FLIP_180`.
+- `gallery.test_pattern()`: a frame along the panel edges, corner marks and an arrow to the top, for step 8 of *Assemble*. If the arrow does not point to the top, change `FLIP_180`.
 - `gallery.status()`: board, USB, battery voltage, card-detect level, number of pictures, last picture shown.
 - `gallery.mount_sd()` and `gallery.unmount_sd()`: mount the card at `/sd`, for example to copy pictures over USB instead of with a card reader. Run this in the folder with the converted files; the `images` folder must already exist on the card:
   ```bash
@@ -185,7 +192,7 @@ On battery, R1 sets the interval (see *How it works*). On USB the timer chip doe
   ```
 
 ### What has been tested
-- `python3 firmware/tests/test_firmware.py` runs the firmware under CPython with fake `machine`, `framebuf`, SD card and panel modules (46 tests). The tests cover picture order and wrap-around, BMP variants, the SSD1680 command sequence and black border, `FLIP_180`, the battery reading and the low-battery hysteresis. For the battery reading, the fake ADC copies MicroPython 1.22/1.23, where `ADC(26)` leaves the pin's pull-down on. They also cover the card and image messages, a failed refresh, a refresh that never starts, long runs of unusable files, a card that can't save `gallery-state.txt`, and the order of SD card write commands, including rejected writes. USB mode (timer, Ctrl-C, card swaps including quick ones and during a refresh, unplugging) and DONE always being last are covered too, as is the converter never writing over other files. The converter tests need Pillow.
+- `python3 firmware/tests/test_firmware.py` runs the firmware under CPython with fake `machine`, `framebuf`, SD card and panel modules (51 tests). The tests cover picture order and wrap-around, BMP variants, the SSD1680 command sequence and black border, `FLIP_180`, the battery reading and the low-battery hysteresis. For the battery reading, the fake ADC copies MicroPython 1.22/1.23, where `ADC(26)` leaves the pin's pull-down on. They also cover the card and image messages, a failed refresh, a refresh that never starts, long runs of unusable files, a card that can't save `gallery-state.txt`, and the order of SD card write commands, including rejected writes. USB mode (timer, Ctrl-C, card swaps including quick ones, during a refresh and just as a picture is due, the 3-minute minimum, unplugging) and DONE always being last are covered too, as is the converter never writing over a file it didn't make or another photo's picture. The simulation can't cut the power in the middle of a save. The converter tests need Pillow.
 - The converter has been run on generated test images.
 - Not tested: anything on real hardware. That includes which way up the panel is (`FLIP_180`), the black border value (`0x3C` = `0x04`, taken from the SSD1680 datasheet), real timings and current draw, and MicroPython's own modules on a Pico.
 
@@ -201,7 +208,11 @@ On battery, R1 sets the interval (see *How it works*). On USB the timer chip doe
 - **Battery polarity:** JST-PH LiPos are sold with both polarities; match red to **+**. A reversed cell is blocked with or without USB: Q3 notices the reversed plug and Q4 holds Q1 off. The frame only runs once the plug is the right way round; until then the charge light can still come on.
 - **Button feel:** if the wooden button doesn't click, sand the underside of its head a little; if it clicks too early, add a paper shim.
 - KiCad's DRC lists one warning: the Pico footprint "does not match library". This happens even with an untouched footprint from KiCad 10's own library.
-- This is revision 1.3 and has not been built yet. Order the 5-board minimum and test one before relying on it. Flash and try it over USB before plugging the battery in for the first time.
+- This is revision 1.3 and has not been built yet. Order the 5-board minimum and test one before relying on it. Flash and try it over USB before plugging the battery in for the first time. Then check on that board:
+  - the charge light goes out once the cell is full, at about 4.2 V between TP1 and TP4;
+  - between pictures, the current in the battery's red wire is a few µA at most;
+  - NEXT and the timer both start it, and it switches itself off again after each picture;
+  - your microSD card works without errors. If *Card error* comes up, try a lower `SD_BAUDRATE` in `gallery.py`, for example `2_000_000`.
 
 ## Repository layout
 

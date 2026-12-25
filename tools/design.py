@@ -59,8 +59,10 @@ PARTS = [
     dict(ref="U3", lib="Battery_Management:MCP73831-2-OT", value="MCP73831-2-OT",
          fp="Package_TO_SOT_SMD:SOT-23-5", mpn="MCP73831T-2ACI/OT", lcsc="C424093",
          note="LiPo charger, 4.20 V", sch=(109.22, 50.8, 0)),
-    dict(ref="C1", lib="Device:C", value="4.7uF", fp=C0805, mpn="CL21A475KAQNNNE", lcsc="C1779", sch=(81.28, 50.8, 0)),
-    dict(ref="C2", lib="Device:C", value="4.7uF", fp=C0805, mpn="CL21A475KAQNNNE", lcsc="C1779", sch=(137.16, 50.8, 0)),
+    # U3 needs at least 4.7 uF at its input (C1) and output (C2). A 4.7 uF part can fall short of that: it has
+    # 10 % tolerance, and ceramic capacitors lose some of their value at voltage. So 10 uF, same part as C4 and C6.
+    dict(ref="C1", lib="Device:C", value="10uF", fp=C0805, mpn="CL21A106KAYNNNE", lcsc="C15850", sch=(81.28, 50.8, 0)),
+    dict(ref="C2", lib="Device:C", value="10uF", fp=C0805, mpn="CL21A106KAYNNNE", lcsc="C15850", sch=(137.16, 50.8, 0)),
     dict(ref="R4", lib="Device:R", value="10k", fp=R0805, mpn="0805W8F1002T5E", lcsc="C17414",
          note="Charge current = 1000/R(kOhm) mA = 100 mA", sch=(86.36, 68.58, 0)),
     dict(ref="R5", lib="Device:R", value="1k", fp=R0805, mpn="0805W8F1001T5E", lcsc="C17513", sch=(152.4, 45.72, 0)),

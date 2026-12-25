@@ -52,6 +52,9 @@ KEY_HEAD, KEY_SHANK = 6.5, 3.0   # largest screw head, screw thickness
 KEY_TOP = 20.5                   # top end of the slot
 KEY_DROP = 4.5                   # how far the frame slides down onto the screw
 KEY_GAP = 2.0                    # least distance between the opening and the battery bay
+KEY_OUT = 6.0                    # distance from the wall to the screw's head
+KEY_HEAD_T = 2.5                 # thickness of the screw's head, at most
+REAR_HEADS = 2.5                 # the heads of the back panel's own screws hold it off the wall by up to this
 
 # BOOTSEL button on the Pico, relative to the Pico centre in board coordinates
 # (USB pointing +x).  Estimated from KiCad's Pico 3D model; the hole is generous.
@@ -143,6 +146,13 @@ class Part:
         self.w, self.h = OW, OH
 
 
+def top_mark(part, xs=(OW / 2,)):
+    """Label along the top edge. Parts are cut and engraved as seen from the front, so the
+    engraved side is the one that faces the front."""
+    for x in xs:
+        part.engrave.append((x, 5.5, 2.4, "%s  TOP  front side" % part.name, "middle"))
+
+
 def corner_holes(part, d):
     for (x, y) in ((4.5, 4.5), (OW - 4.5, 4.5), (4.5, OH - 4.5), (OW - 4.5, OH - 4.5)):
         part.circles.append((x, y, d / 2))
@@ -161,7 +171,7 @@ for name, title, mat, col in (("F1", "Front face (outer)", "nicest 3 mm plywood 
     p.cuts.append(rrect(wx1, wy1, wx1 + WIN_W, wy1 + WIN_H, 0.8))
     if name == "F2":
         corner_holes(p, 2.0)
-        p.engrave.append((OW / 2, OH - 3.5, 2.6, "F2  back face  TOP", "middle"))
+        top_mark(p)
     parts.append(p)
 
 # --- MAT: dark mat with the picture opening -------------------------------------
@@ -170,7 +180,7 @@ mw, mh = AA_W - 2 * MAT_OVERLAP, AA_H - 2 * MAT_OVERLAP
 p = Part("MAT", "Mat (paint or stain black)", color="#1d1d1f")
 p.cuts.append(rect(cx - mw / 2 + k2, cy - mh / 2 + k2, cx + mw / 2 - k2, cy + mh / 2 - k2))
 corner_holes(p, 2.0)
-p.engrave.append((OW / 2, OH - 3.5, 2.6, "MAT  back face  TOP", "middle"))
+top_mark(p)
 parts.append(p)
 
 # --- DISP: pocket that locates the display module -------------------------------
@@ -179,7 +189,7 @@ p = Part("DISP", "Display pocket")
 pw, ph = MOD_W + 2 * MOD_CLEAR, MOD_H + 2 * MOD_SLACK
 p.cuts.append(rrect(cx - pw / 2 + k2, mod_cy - ph / 2 + k2, cx + pw / 2 - k2, mod_cy + ph / 2 - k2, 0.6))
 corner_holes(p, 2.0)
-p.engrave.append((OW / 2, 5.5, 2.4, "DISP  back face  TOP", "middle"))
+top_mark(p)
 p.engrave.append((OW / 2, OH - 4.0, 2.0, "display cable end down", "middle"))
 parts.append(p)
 
@@ -196,7 +206,9 @@ for i in range(1, 7):
     if z0 <= SW_Z <= z1:                                  # slot for the sliding button
         p.notch.append(rect(sw_front_x - 3.25 + k2, -1, sw_front_x + 3.25 - k2, RAIL + 0.5))
         p.has_button = True
-    p.engrave.append((OW / 2, OH - 3.6, 2.4, "%s  TOP" % name, "middle"))
+        top_mark(p, ((RAIL + sw_front_x) / 2, (OW - RAIL + sw_front_x) / 2))   # one on each piece
+    else:
+        top_mark(p)
     parts.append(p)
 
 # --- BACK panel (drawn as seen from behind) --------------------------------------
@@ -213,6 +225,9 @@ for ref, (x1, y1, x2, y2) in geo["courtyards"].items():
     assert (OFF + x1 > kx + KEY_HEAD / 2 or OFF + x2 < kx - KEY_HEAD / 2 or
             OFF + y1 > p.keyhole[1] or OFF + y2 < hang_y - KEY_HEAD / 2), "a screw in the keyhole would hit " + ref
 assert p.keyhole[1] + KEY_GAP <= OFF + geo["bay"][1] + 1e-6, "keyhole too close to the battery"
+# The head has to clear the back panel when that stands off the wall on its screw heads, and the
+# carrier board when it lies flat on the wall (countersunk screws).
+assert REAR_HEADS + T < KEY_OUT and KEY_OUT + KEY_HEAD_T + 1.0 <= T + STANDOFF, "wall screw does not fit behind the board"
 p.cuts.append(keyhole_poly(kx, ky, key_r, KEY_SHANK / 2 + 0.2, KEY_TOP))
 p.engrave += [(OW / 2, 9.0, 3.2, "E-INK GALLERY BOX", "middle"),
               (led_back[0] - 3.0, led_back[1] + 0.9, 2.0, "CHG", "end"),

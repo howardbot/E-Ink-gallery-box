@@ -4,7 +4,8 @@
 FLIP_180 = False
 
 # On USB power the timer chip does not restart the Pico, so the firmware
-# changes the picture itself every this many minutes (fractions are fine).
+# changes the picture itself every this many minutes. The least is 3: the
+# display's maker asks for at least 3 minutes between refreshes.
 USB_INTERVAL_MIN = 60
 
 # Below this battery voltage the frame shows "Please charge" instead of a photo,

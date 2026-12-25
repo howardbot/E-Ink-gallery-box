@@ -177,9 +177,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background
 <li><b>Cut the case.</b> Send <code>enclosure/cut-files/cut-sheet-600x300.svg</code> to a laser service in 3&nbsp;mm plywood (put F1 on nicer veneer if you like), or print <code>template-1to1.pdf</code> at 100&nbsp;% and cut with a scroll saw.</li>
 <li><b>Solder.</b> Small parts first (if not assembled), then the Pico flat, the switch and the battery socket.</li>
 <li><b>Finish the wood.</b> Paint the MAT layer matte black; oil or wax the front.</li>
-<li><b>Glue the stack</b> F1 to S6 with toothpicks in the corner holes for alignment. Drop the wooden button into S5's slot before S6 goes on and keep glue away from it.</li>
+<li><b>Glue the stack</b> F1 to S6 with toothpicks in the corner holes for alignment. Try it without glue first: labels to the front and at the top, button slot up, USB opening on the left. Drop the wooden button into S5's slot before S6 goes on and keep glue away from it.</li>
 <li><b>Connect the display.</b> Cut the Dupont ends off the Waveshare cable and solder the wires into the labelled pads from the back of the board. Seat the module in the pocket, picture forward, cable end down.</li>
-<li><b>Close it.</b> Screw the board to the back panel on four M2.5 × 8&nbsp;mm standoffs, tape the LiPo in its bay, show a test image, nudge the display square in the window, tape it, add a strip of soft foam between display and board, and screw the back on.</li>
+<li><b>Connect the battery.</b> Try the board over USB first, then unplug it. Check that the red wire meets the +, push the plug in, and only then tape the LiPo into its bay.</li>
+<li><b>Close it.</b> Screw the board to the back panel on four M2.5 × 8&nbsp;mm standoffs without pinching a wire, show a test image, nudge the display square in the window, tape it, add a strip of soft foam between display and board, and screw the back on.</li>
 </ol>
 </div>
 <div>
@@ -192,7 +193,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background
 <ul>
 <li>Measure your display module. The pocket assumes a 38.0 × 89.5&nbsp;mm board (Waveshare's listed size) and gives ±2&nbsp;mm up and down so the picture can be centred by eye; change <code>MOD_W</code>/<code>MOD_H</code> in <code>tools/gen_enclosure.py</code> if yours differs.</li>
 <li>JST-PH batteries are sold with both polarities. Match the red wire to the + on the board. A reversed cell is blocked with or without USB: Q3 notices the reversed plug and Q4 holds Q1 off. The charge light can still come on.</li>
-<li>To hang the frame, use a 3&nbsp;mm screw with a head of at most 6.5&nbsp;mm and leave about 4&nbsp;mm between the head and the wall. The head goes into the case between the switch and the battery, so don't enlarge the keyhole, and keep the battery inside its marked bay.</li>
+<li>The board doesn't measure the cell's temperature, so charge it at room temperature, and best from a phone charger.</li>
+<li>To hang the frame, use a 3&nbsp;mm screw with a head at most 6.5&nbsp;mm wide and 2.5&nbsp;mm thick, and leave 6&nbsp;mm between the head and the wall. The head goes into the case between the switch and the battery, so don't enlarge the keyhole, and keep the battery inside its marked bay.</li>
 <li>If the top button feels dead, sand the underside of its head a little; if it clicks too early, add a paper shim.</li>
 <li>KiCad lists one warning, “footprint does not match library” for the Pico. It appears even for an untouched footprint from KiCad 10's own library.</li>
 <li>This is revision 1.3 and has not been built yet: order the five-board minimum and test one before relying on it.</li>

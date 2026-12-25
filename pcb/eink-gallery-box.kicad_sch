@@ -7284,7 +7284,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7uF"
+		(property "Value" "10uF"
 			(at 83.82 52.07 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7328,7 +7328,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C1779"
+		(property "LCSC" "C15850"
 			(at 81.28 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -7339,7 +7339,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL21A475KAQNNNE"
+		(property "MPN" "CL21A106KAYNNNE"
 			(at 81.28 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -14542,7 +14542,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4.7uF"
+		(property "Value" "10uF"
 			(at 139.7 52.07 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14586,7 +14586,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C1779"
+		(property "LCSC" "C15850"
 			(at 137.16 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -14597,7 +14597,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL21A475KAQNNNE"
+		(property "MPN" "CL21A106KAYNNNE"
 			(at 137.16 50.8 0)
 			(hide yes)
 			(show_name no)

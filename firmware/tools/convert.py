@@ -12,16 +12,20 @@ them in name order; --number keeps the order given on the command line.
 
 File format: Windows BMP, 128 x 296 pixels, 1 bit per pixel, uncompressed,
 BITMAPINFOHEADER, 2-colour palette (index 0 black, index 1 white), rows stored
-bottom-up, 4798 bytes per file. Any image viewer opens them as a preview.
+bottom-up, then an 8-byte tag (see tag() below); 4806 bytes per file. Any image
+viewer opens them as a preview.
 
 Needs Pillow (pip install Pillow); HEIC photos also need pillow-heif.
 """
 
 import argparse
+import io
+import os
 import re
 import struct
 import sys
 import unicodedata
+import zlib
 from pathlib import Path
 
 try:
@@ -118,33 +122,48 @@ def convert(path, args):
     return dither(prepare(load_gray(path), args), args.dither)
 
 
-def is_frame_picture(path):
-    """True for a 128 x 296 1-bit BMP, the kind of file this tool writes."""
+TAG_SIZE = 8
+
+
+def tag(bmp, photo):
+    """The last 8 bytes of an output file: a marker, and a checksum over the rest of the
+    file and the path of the photo it was made from."""
+    seed = zlib.crc32(os.fsencode(Path(photo).resolve()))
+    return b"EGB1" + struct.pack("<I", zlib.crc32(bmp, seed))
+
+
+def encode(picture, photo):
+    """The output file for a converted photo: a BMP with the tag after its pixels."""
+    f = io.BytesIO()
+    picture.save(f, format="BMP")
+    bmp = bytearray(f.getvalue())
+    struct.pack_into("<I", bmp, 2, len(bmp) + TAG_SIZE)  # the file size in the BMP header
+    return bytes(bmp) + tag(bmp, photo)
+
+
+def is_output_of(path, photo):
+    """True if this tool made the file from this very photo and nobody changed it since."""
     try:
-        with open(path, "rb") as f:
-            head = f.read(30)
+        data = Path(path).read_bytes()
     except OSError:
         return False
-    if len(head) < 30 or head[:2] != b"BM":
-        return False
-    width, height, _, bpp = struct.unpack_from("<iiHH", head, 18)
-    return width == WIDTH and abs(height) == HEIGHT and bpp == 1
+    return data[-TAG_SIZE:] == tag(data[:-TAG_SIZE], photo)
 
 
 def output_name(path, index, total, number, used, out=None, inputs=()):
     """A FAT-friendly .bmp name, unique in this run (ignoring case).
 
     With `out` (the output folder) the name never points at one of the `inputs`
-    (lower-cased resolved paths) or at an existing file, except an earlier output
-    of this tool under the photo's own name, which is replaced. Any other clash
-    gets a free name with -2, -3, ... instead, so nothing else is overwritten.
+    (lower-cased resolved paths) or at an existing file, except this tool's own
+    earlier output from the same photo, which is replaced. Any other clash moves on
+    to -2, -3, ... instead, so nothing else is overwritten.
     """
     stem = unicodedata.normalize("NFKD", Path(path).stem).encode("ascii", "ignore").decode()
     stem = re.sub(r"[^A-Za-z0-9_-]+", "_", stem).strip("_")[:40] or "picture"
     if number:
         stem = "%0*d-%s" % (max(3, len(str(total))), index, stem)
 
-    def taken(name, may_replace):
+    def taken(name):
         if name.lower() in used:
             return True
         if out is None:
@@ -152,13 +171,12 @@ def output_name(path, index, total, number, used, out=None, inputs=()):
         target = Path(out) / name
         if str(target.resolve()).lower() in inputs:
             return True
-        return target.exists() and not (may_replace and is_frame_picture(target))
+        return target.exists() and not is_output_of(target, path)
 
     name = stem + ".bmp"
-    if taken(name, may_replace=True):
-        n = 2
-        while taken("%s-%d.bmp" % (stem, n), may_replace=False):
-            n += 1
+    n = 1
+    while taken(name):
+        n += 1
         name = "%s-%d.bmp" % (stem, n)
     used.add(name.lower())
     return name
@@ -228,7 +246,7 @@ def main(argv=None):
             print("skipped %s: %s" % (path, e), file=sys.stderr)
             continue
         target = out / output_name(path, index, len(files), args.number, used, out, inputs)
-        picture.save(target, format="BMP")
+        target.write_bytes(encode(picture, path))
         print("%s  <-  %s" % (target, path))
         written += 1
     print("%d of %d pictures written to %s" % (written, len(files), out))
