@@ -40,6 +40,7 @@ USB_INTERVAL_MIN = getattr(config, "USB_INTERVAL_MIN", 60)
 LOW_BATTERY_V = getattr(config, "LOW_BATTERY_V", 3.45)
 BLACK_BORDER = getattr(config, "BLACK_BORDER", True)
 
+MIN_USB_INTERVAL_MS = 180_000  # Waveshare asks for at least 3 minutes between refreshes
 LOW_BATTERY_RESUME_V = 0.15  # extra volts needed to leave the "Please charge" screen
 # The Pico needs VSYS >= 1.8 V, so a lower reading can't come from a battery that is
 # running it. It means a measurement problem (no divider fitted, say) and is ignored.
@@ -564,9 +565,9 @@ def _report(e):
 def usb_loop(show_now=True):
     """On USB power: a new picture every USB_INTERVAL_MIN minutes, until USB goes away."""
     global _switch
-    # At least 10 s; at most ~5.8 days, the longest step time.ticks_add() allows.
-    interval_ms = min(max(10_000, int(USB_INTERVAL_MIN * 60_000)), 500_000_000)
-    print("USB power: new picture every %s min. Ctrl-C stops the slideshow." % USB_INTERVAL_MIN)
+    # At most ~5.8 days, the longest step time.ticks_add() allows.
+    interval_ms = min(max(MIN_USB_INTERVAL_MS, int(USB_INTERVAL_MIN * 60_000)), 500_000_000)
+    print("USB power: new picture every %g min. Ctrl-C stops the slideshow." % (interval_ms / 60_000))
     _switch = _CardSwitch()
     seen = 0  # card moves dealt with so far
     due = time.ticks_ms()
@@ -574,13 +575,19 @@ def usb_loop(show_now=True):
         due = time.ticks_add(due, interval_ms)
     while usb_power():
         now = time.ticks_ms()
-        # A card went in or out (either switch polarity) and has sat still for a second:
-        # show a picture from it, or that there is none.
         _switch.check()
-        if _switch.moves != seen and time.ticks_diff(now, _switch.moved_at) > 1000:
-            seen = _switch.moves
-            due = now
+        if _switch.moves != seen:
+            # A card went in or out (either switch polarity). Once it has sat still for a
+            # second, show a picture from it, or that there is none. A picture that falls due
+            # before that waits, so that the two make one change; but not for more than 10 s,
+            # in case the switch never comes to rest.
+            if time.ticks_diff(now, _switch.moved_at) > 1000:
+                due = now
+            elif time.ticks_diff(now, due) < 10_000:
+                time.sleep_ms(200)
+                continue
         if time.ticks_diff(now, due) >= 0:
+            seen = _switch.moves
             try:
                 run_once(on_battery=False)
             except Exception as e:
